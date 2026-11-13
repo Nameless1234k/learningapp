@@ -4,6 +4,7 @@ import '../models/user_profile_model.dart';
 import '../services/theme_service.dart';
 import '../services/user_session.dart';
 import '../widgets/app_refresh_indicator.dart';
+import '../widgets/notification_bell_icon.dart';
 import 'login_screen.dart';
 import 'profile_edit_screen.dart';
 
@@ -29,10 +30,13 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin {
   final _profileController = ProfileController();
   UserStatisticsModel? _stats;
   bool _isLoadingStats = true;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -122,6 +126,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryTextColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B);
     final secondaryTextColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF6B7280);
@@ -135,69 +140,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onRefresh: _loadStatistics,
           child: SingleChildScrollView(
             physics: AppRefreshIndicator.alwaysScrollPhysics,
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ==========================================
               // 1. HEADER (Cá nhân + Thống kê và thiết lập + Nút chuông)
               // ==========================================
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Cá nhân',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: primaryTextColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Thống kê và thiết lập',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: secondaryTextColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  // Nút chuông thông báo tròn viền mỏng
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-                        width: 1.5,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.notifications_none_rounded,
-                        color: primaryTextColor,
-                        size: 22,
-                      ),
-                      padding: EdgeInsets.zero,
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Text('Bạn chưa có thông báo mới'),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              SizedBox(
+                height: 48,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Cá nhân',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: primaryTextColor,
+                            height: 1.15,
                           ),
-                        );
-                      },
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Thống kê và thiết lập',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: secondaryTextColor,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                    // Nút chuông thông báo tái sử dụng có chấm vàng đồng bộ chuẩn size 42
+                    const NotificationBellIcon(size: 42),
+                  ],
+                ),
               ),
 
               const SizedBox(height: 32),

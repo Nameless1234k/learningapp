@@ -9,6 +9,7 @@ import com.learningapp.api.repository.LessonRepository
 import com.learningapp.api.repository.SubjectRepository
 import com.learningapp.api.util.FileStorageHelper
 import org.apache.pdfbox.Loader
+import org.apache.pdfbox.pdmodel.PDDocument
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.multipart.MultipartFile
@@ -32,9 +33,8 @@ class AdminLessonService(
      */
     private fun extractPdfTotalPages(file: File): Int? {
         return try {
-            Loader.loadPDF(file).use { doc ->
-                doc.numberOfPages
-            }
+            val doc: PDDocument = Loader.loadPDF(file)
+            doc.use { it.numberOfPages }
         } catch (e: Exception) {
             null
         }

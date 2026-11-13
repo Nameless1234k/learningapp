@@ -319,7 +319,7 @@ class SubjectDetailScreenState extends State<SubjectDetailScreen> {
         border: isDark ? Border.all(color: const Color(0xFF334155), width: 1.2) : null,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),

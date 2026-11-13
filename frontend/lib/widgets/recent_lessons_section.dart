@@ -61,7 +61,7 @@ class RecentLessonsSection extends StatelessWidget {
             border: isDark ? Border.all(color: const Color(0xFF334155)) : null,
             boxShadow: [
               BoxShadow(
-                color: isDark ? Colors.black.withOpacity(0.2) : Colors.black.withOpacity(0.03),
+                color: isDark ? Colors.black.withValues(alpha: 0.2) : Colors.black.withValues(alpha: 0.03),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -140,10 +140,10 @@ class RecentLessonsSection extends StatelessWidget {
                           color: isCompleted
                               ? (isDark
                                   ? const Color(0xFF064E3B).withValues(alpha: 0.7)
-                                  : Colors.green.withOpacity(0.12))
+                                  : Colors.green.withValues(alpha: 0.12))
                               : (isDark
                                   ? const Color(0xFF0C4A6E).withValues(alpha: 0.7)
-                                  : const Color(0xFF15193B).withOpacity(0.08)),
+                                  : const Color(0xFF15193B).withValues(alpha: 0.08)),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(

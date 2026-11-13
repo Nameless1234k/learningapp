@@ -37,70 +37,24 @@ class SubjectController(
      * - userId: Tùy chọn (nếu truyền vào sẽ tính % tiến độ riêng cho user đó)
      */
     @GetMapping
-    fun getSubjects(
-        @RequestParam(required = false) userId: UUID?
-    ): ResponseEntity<*> {
-        return try {
-            val response = subjectService.getSubjectsWithProgress(userId)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi lấy danh sách môn học"))
-        }
-    }
+    fun getSubjects(@RequestParam(required = false) userId: UUID?) =
+        ResponseEntity.ok(subjectService.getSubjectsWithProgress(userId))
 
-    /**
-     * API LẤY CHI TIẾT BÀI HỌC CỦA MÔN HỌC
-     * Đường dẫn: GET /api/subjects/{id}/lessons?userId={userId}
-     * - id: UUID của môn học cần lấy bài học
-     * - userId: Tùy chọn để lấy trạng thái bài đã đọc/chưa đọc
-     * - Kết quả trả về chứa pdfUrl động lấy trực tiếp từ bảng 'documents'
-     */
     @GetMapping(ApiEndpoints.Subjects.GET_LESSONS)
     fun getSubjectLessons(
         @PathVariable id: UUID,
         @RequestParam(required = false) userId: UUID?
-    ): ResponseEntity<*> {
-        return try {
-            val response = subjectService.getSubjectDetail(id, userId)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi lấy chi tiết bài học"))
-        }
-    }
+    ) = ResponseEntity.ok(subjectService.getSubjectDetail(id, userId))
 
-    /**
-     * API TỰ ĐỘNG CẬP NHẬT TIẾN ĐỘ BÀI HỌC (Zero-click khi đọc 30 giây hoặc khi thoát)
-     * Đường dẫn: POST /api/subjects/lessons/{lessonId}/progress?userId={userId}
-     * - lessonId: UUID bài học đang đọc
-     * - userId: UUID học viên
-     * - body: UpdateLessonProgressRequest (pageNumber, totalPages, secondsSpent)
-     */
     @PostMapping(ApiEndpoints.Subjects.UPDATE_PROGRESS)
     fun updateLessonProgress(
         @PathVariable lessonId: UUID,
         @RequestParam userId: UUID,
         @RequestBody request: com.learningapp.api.dto.subject.UpdateLessonProgressRequest
-    ): ResponseEntity<*> {
-        return try {
-            val response = subjectService.updateLessonProgress(userId, lessonId, request)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi cập nhật tiến độ bài học"))
-        }
-    }
+    ) = ResponseEntity.ok(subjectService.updateLessonProgress(userId, lessonId, request))
 
-    /**
-     * API LẤY BÀI HỌC KẾ TIẾP (Chuyển bài tiếp theo trong cùng môn hoặc sang môn kế tiếp)
-     * Đường dẫn: GET /api/subjects/lessons/{lessonId}/next
-     */
-    @GetMapping("/lessons/{lessonId}/next")
-    fun getNextLesson(@PathVariable lessonId: UUID): ResponseEntity<*> {
-        return try {
-            val response = subjectService.getNextLesson(lessonId)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi lấy bài học tiếp theo"))
-        }
-    }
+    @GetMapping(ApiEndpoints.Subjects.NEXT_LESSON)
+    fun getNextLesson(@PathVariable lessonId: UUID) =
+        ResponseEntity.ok(subjectService.getNextLesson(lessonId))
 }
 

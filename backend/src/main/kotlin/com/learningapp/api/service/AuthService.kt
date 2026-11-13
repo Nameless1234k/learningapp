@@ -41,9 +41,6 @@ class AuthService(
     private val mailSender: JavaMailSender
 ) {
 
-    // Biểu thức chính quy (Regex) kiểm tra định dạng email chuẩn ở phía máy chủ
-    private val emailRegex = "^[A-Za-z0-9._%+-]+@gmail\\.com$".toRegex()
-
     /**
      * CHỨC NĂNG 1: ĐĂNG KÝ TÀI KHOẢN (REGISTER)
      * Các bước:
@@ -143,9 +140,7 @@ class AuthService(
      */
     fun forgotPassword(request: ForgotPasswordRequest): ApiResponse {
         val trimmedEmail = request.email.trim()
-        if (!emailRegex.matches(trimmedEmail)) {
-            throw IllegalArgumentException("Email không đúng định dạng!")
-        }
+        ValidationUtil.validateEmail(trimmedEmail)
 
         val user = userRepository.findByEmail(trimmedEmail)
             ?: throw IllegalArgumentException("Tài khoản không tồn tại")
@@ -234,6 +229,7 @@ class AuthService(
      * 3. Băm mật khẩu mới bằng BCrypt và cập nhật vào Database.
      */
     fun resetPassword(request: ResetPasswordRequest): ApiResponse {
+        ValidationUtil.validatePassword(request.newPassword)
         val user = userRepository.findByEmail(request.email.trim())
             ?: throw IllegalArgumentException("Tài khoản không tồn tại")
 

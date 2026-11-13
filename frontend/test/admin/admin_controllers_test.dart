@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:learningapp/admin/controllers/admin_document_controller.dart';
+import 'package:learningapp/admin/controllers/admin_exam_controller.dart';
 import 'package:learningapp/admin/controllers/admin_user_controller.dart';
 import 'package:learningapp/admin/models/admin_lesson_model.dart';
 import 'package:learningapp/admin/models/admin_subject_model.dart';
@@ -263,6 +264,69 @@ void main() {
         () => docController.getSingleSelectedIdForEdit(),
         throwsA(predicate((e) => e is Exception && e.toString().contains('Không thể sửa đồng thời nhiều mục'))),
       );
+    });
+  });
+
+  group('AdminExamController Unit Tests (MVC)', () {
+    late AdminExamController examController;
+
+    setUp(() {
+      examController = AdminExamController();
+    });
+
+    test('TC-CTRL-11: Khởi tạo mặc định đúng chuẩn trạng thái', () {
+      expect(examController.exams, isEmpty);
+      expect(examController.subjects, isEmpty);
+      expect(examController.lessons, isEmpty);
+      expect(examController.selectedExamIds, isEmpty);
+      expect(examController.selectedSubjectFilter, isNull);
+      expect(examController.isLoading, isFalse);
+      expect(examController.errorMessage, isNull);
+      expect(examController.totalExamsCount, 0);
+    });
+
+    test('TC-CTRL-12: toggleItem cập nhật chuẩn xác danh sách ID đề thi được chọn', () {
+      examController.toggleItem('exam_1');
+      expect(examController.selectedExamIds, contains('exam_1'));
+
+      examController.toggleItem('exam_2');
+      expect(examController.selectedExamIds.length, 2);
+
+      // Bỏ chọn exam_1
+      examController.toggleItem('exam_1');
+      expect(examController.selectedExamIds, isNot(contains('exam_1')));
+      expect(examController.selectedExamIds, contains('exam_2'));
+    });
+
+    test('TC-CTRL-13: getSingleSelectedIdForEdit kiểm soát chặt chẽ việc chọn đề thi để sửa', () {
+      // 1. Chưa chọn đề thi nào -> ném ngoại lệ
+      expect(
+        () => examController.getSingleSelectedIdForEdit(),
+        throwsA(predicate((e) => e is Exception && e.toString().contains('Vui lòng chọn 1 đề thi để chỉnh sửa!'))),
+      );
+
+      // 2. Chọn đúng 1 đề thi -> trả về ID
+      examController.toggleItem('exam_edit');
+      expect(examController.getSingleSelectedIdForEdit(), 'exam_edit');
+
+      // 3. Chọn từ 2 đề thi trở lên -> ném ngoại lệ ngăn chặn sửa đồng thời
+      examController.toggleItem('exam_second');
+      expect(
+        () => examController.getSingleSelectedIdForEdit(),
+        throwsA(predicate((e) => e is Exception && e.toString().contains('Không thể sửa đồng thời nhiều đề thi!'))),
+      );
+    });
+
+    test('TC-CTRL-14: deleteSelectedExams ném ngoại lệ khi chưa chọn đề thi nào để xóa', () {
+      expect(
+        () => examController.deleteSelectedExams(),
+        throwsA(predicate((e) => e is Exception && e.toString().contains('Vui lòng chọn ít nhất 1 đề thi để xóa!'))),
+      );
+    });
+
+    test('TC-CTRL-15: getLessonsForSubject trả về rỗng khi subjectId null hoặc rỗng', () {
+      expect(examController.getLessonsForSubject(null), isEmpty);
+      expect(examController.getLessonsForSubject(''), isEmpty);
     });
   });
 }

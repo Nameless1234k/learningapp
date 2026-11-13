@@ -12,7 +12,10 @@ import '../services/user_session.dart';
 // =========================================================================================
 
 class HomeController extends ChangeNotifier {
-  final HomeService _homeService = HomeService();
+  final HomeService _homeService;
+
+  HomeController({HomeService? homeService})
+      : _homeService = homeService ?? HomeService();
 
   bool _isLoading = false;
   String? _errorMessage;

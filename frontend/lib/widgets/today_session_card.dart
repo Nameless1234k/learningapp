@@ -44,7 +44,7 @@ class TodaySessionCard extends StatelessWidget {
         border: isDark ? Border.all(color: const Color(0xFF334155), width: 1.2) : null,
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black.withOpacity(0.3) : const Color(0xFF15193B).withOpacity(0.35),
+            color: isDark ? Colors.black.withValues(alpha: 0.3) : const Color(0xFF15193B).withValues(alpha: 0.35),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -96,7 +96,7 @@ class TodaySessionCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progressFraction,
               minHeight: 5.5,
-              backgroundColor: isDark ? const Color(0xFF334155) : Colors.white.withOpacity(0.18),
+              backgroundColor: isDark ? const Color(0xFF334155) : Colors.white.withValues(alpha: 0.18),
               valueColor: AlwaysStoppedAnimation<Color>(
                 isDark ? const Color(0xFF38BDF8) : Colors.white,
               ),

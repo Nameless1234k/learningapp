@@ -1,6 +1,7 @@
 import '../services/auth_service.dart';
 import '../services/theme_service.dart';
 import '../services/user_session.dart';
+import '../utils/app_validator.dart';
 
 // [TÊN FILE: login_controller.dart]
 // [VỊ TRÍ]: lib/controllers/login_controller.dart
@@ -39,23 +40,8 @@ class LoginController {
       return null;
       
     } catch (e) {
-      // 3. Logic xử lý lỗi thông minh
-      String errorMessage = "Đã xảy ra lỗi không xác định";
-      String rawError = e.toString();
-      
-      if (rawError.startsWith("Exception: ")) {
-        errorMessage = rawError.replaceAll("Exception: ", "");
-      } else {
-        errorMessage = rawError;
-      }
-
-      if (rawError.contains("SocketException") || rawError.contains("Failed host lookup")) {
-        errorMessage = "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng!";
-      } else if (rawError.contains("FormatException") || rawError.contains("Unexpected character")) {
-        errorMessage = "Hệ thống đang bảo trì hoặc server bị lỗi.";
-      }
-
-      return errorMessage; // Trả lỗi về cho Screen để vẽ ra màn hình
+      // 3. Logic xử lý lỗi thông qua AppValidator dùng chung
+      return AppValidator.formatException(e);
     }
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/app_refresh_indicator.dart';
+import '../widgets/notification_bell_icon.dart';
 
 // =========================================================================================
 // [TÊN FILE: practice_screen.dart]
@@ -17,25 +18,57 @@ class PracticeScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
-      appBar: AppBar(
-        title: Text(
-          'Luyện tập',
-          style: TextStyle(
-            color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-        elevation: 0,
-        centerTitle: false,
-      ),
-      body: AppRefreshIndicator(
-        onRefresh: () async {
-          await Future.delayed(const Duration(milliseconds: 300));
-        },
-        child: SingleChildScrollView(
-          physics: AppRefreshIndicator.alwaysScrollPhysics,
-          child: Container(
+      body: SafeArea(
+        child: Column(
+          children: [
+            // 1. THANH TIÊU ĐỀ ĐỒNG BỘ CHUẨN CÁC TAB
+            Padding(
+              padding: const EdgeInsets.only(left: 20.0, right: 20.0, top: 16.0, bottom: 8.0),
+              child: SizedBox(
+                height: 48,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Luyện tập',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
+                            height: 1.15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Trắc nghiệm và ôn luyện kiến thức',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF8E8E93),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const NotificationBellIcon(size: 42),
+                  ],
+                ),
+              ),
+            ),
+
+            // 2. PHẦN NỘI DUNG CUỘN & LÀM MỚI
+            Expanded(
+              child: AppRefreshIndicator(
+                onRefresh: () async {
+                  await Future.delayed(const Duration(milliseconds: 300));
+                },
+                child: SingleChildScrollView(
+                  physics: AppRefreshIndicator.alwaysScrollPhysics,
+                  child: Container(
             constraints: BoxConstraints(
               minHeight: MediaQuery.of(context).size.height * 0.75,
             ),
@@ -50,7 +83,7 @@ class PracticeScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isDark
                         ? const Color(0xFF334155).withValues(alpha: 0.5)
-                        : const Color(0xFF15193B).withOpacity(0.06),
+                        : const Color(0xFF15193B).withValues(alpha: 0.06),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -83,6 +116,10 @@ class PracticeScreen extends StatelessWidget {
           ),
         ),
       ),
+    ),
+    ],
+    ),
+    ),
     );
   }
 }

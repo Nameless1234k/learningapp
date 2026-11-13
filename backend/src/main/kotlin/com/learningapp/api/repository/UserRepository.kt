@@ -10,9 +10,6 @@ interface UserRepository : JpaRepository<User, UUID> {
     // Tìm người dùng theo email (trả về User hoặc null nếu không thấy)
     fun findByEmail(email: String): User?
 
-    // Lấy tất cả người dùng sắp xếp mới nhất lên đầu
-    fun findAllByOrderByCreatedAtDesc(): List<User>
-
     // Tìm kiếm người dùng theo họ tên, email hoặc số điện thoại
     @Query("SELECT u FROM User u WHERE " +
            "LOWER(u.firstName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +

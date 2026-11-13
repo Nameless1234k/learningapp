@@ -1,7 +1,6 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import '../config/api_endpoints.dart';
 import '../models/user_profile_model.dart';
+import 'api_client.dart';
 import 'user_session.dart';
 
 // =========================================================================================
@@ -11,32 +10,23 @@ import 'user_session.dart';
 // =========================================================================================
 
 class ProfileService {
-  Map<String, String> _buildHeaders() {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-    };
-    if (UserSession.currentToken != null && UserSession.currentToken!.isNotEmpty) {
-      headers['Authorization'] = 'Bearer ${UserSession.currentToken}';
-    }
-    return headers;
-  }
+  final ApiClient _apiClient;
 
-  /// Lấy thông tin cá nhân của người dùng
-  Future<UserProfileModel> getProfile() async {
+  ProfileService({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient();
+
+  String _getRequiredUserId() {
     final userId = UserSession.currentUserId;
     if (userId == null || userId.isEmpty) {
       throw Exception('Chưa đăng nhập');
     }
+    return userId;
+  }
 
-    final url = '${ApiEndpoints.userProfileAPI}?userId=$userId';
-    final response = await http.get(Uri.parse(url), headers: _buildHeaders());
-
-    if (response.statusCode == 200) {
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      return UserProfileModel.fromJson(data);
-    } else {
-      throw Exception('Không thể tải thông tin cá nhân: ${response.body}');
-    }
+  /// Lấy thông tin cá nhân của người dùng
+  Future<UserProfileModel> getProfile() async {
+    final userId = _getRequiredUserId();
+    final data = await _apiClient.get('${ApiEndpoints.userProfileAPI}?userId=$userId');
+    return UserProfileModel.fromJson(data as Map<String, dynamic>);
   }
 
   /// Cập nhật thông tin cá nhân (Họ, Tên, Số điện thoại)
@@ -45,42 +35,27 @@ class ProfileService {
     required String lastName,
     String? phone,
   }) async {
-    final userId = UserSession.currentUserId;
-    if (userId == null || userId.isEmpty) {
-      throw Exception('Chưa đăng nhập');
-    }
+    final userId = _getRequiredUserId();
+    final data = await _apiClient.put(
+      '${ApiEndpoints.userProfileAPI}?userId=$userId',
+      body: {
+        'firstName': firstName.trim(),
+        'lastName': lastName.trim(),
+        'phone': phone?.trim(),
+      },
+    );
+    final profile = UserProfileModel.fromJson(data as Map<String, dynamic>);
 
-    final url = '${ApiEndpoints.userProfileAPI}?userId=$userId';
-    final body = jsonEncode({
-      'firstName': firstName.trim(),
-      'lastName': lastName.trim(),
-      'phone': phone?.trim(),
-    });
-
-    final response = await http.put(
-      Uri.parse(url),
-      headers: _buildHeaders(),
-      body: body,
+    // Cập nhật lại thông tin trong UserSession để các màn hình khác (Home, Drawer) tự đổi tên
+    await UserSession.saveSession(
+      userId: profile.id,
+      token: UserSession.currentToken ?? '',
+      email: profile.email,
+      fullName: profile.fullName,
+      role: profile.role,
     );
 
-    if (response.statusCode == 200) {
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      final profile = UserProfileModel.fromJson(data);
-
-      // Cập nhật lại thông tin trong UserSession để các màn hình khác (Home, Drawer) tự đổi tên
-      await UserSession.saveSession(
-        userId: profile.id,
-        token: UserSession.currentToken ?? '',
-        email: profile.email,
-        fullName: profile.fullName,
-        role: profile.role,
-      );
-
-      return profile;
-    } else {
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      throw Exception(data['message'] ?? 'Lỗi cập nhật thông tin cá nhân');
-    }
+    return profile;
   }
 
   /// Đổi mật khẩu
@@ -89,60 +64,21 @@ class ProfileService {
     required String newPassword,
     required String confirmPassword,
   }) async {
-    final userId = UserSession.currentUserId;
-    if (userId == null || userId.isEmpty) {
-      throw Exception('Chưa đăng nhập');
-    }
-
-    final url = '${ApiEndpoints.changePasswordAPI}?userId=$userId';
-    final body = jsonEncode({
-      'oldPassword': oldPassword,
-      'newPassword': newPassword,
-      'confirmPassword': confirmPassword,
-    });
-
-    final response = await http.put(
-      Uri.parse(url),
-      headers: _buildHeaders(),
-      body: body,
+    final userId = _getRequiredUserId();
+    final data = await _apiClient.put(
+      '${ApiEndpoints.changePasswordAPI}?userId=$userId',
+      body: {
+        'oldPassword': oldPassword,
+        'newPassword': newPassword,
+        'confirmPassword': confirmPassword,
+      },
     );
-
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
-    if (response.statusCode == 200 && data['success'] == true) {
-      return data['message'] ?? 'Đổi mật khẩu thành công!';
-    } else {
-      throw Exception(data['message'] ?? 'Đổi mật khẩu thất bại!');
-    }
+    return data?['message']?.toString() ?? 'Đổi mật khẩu thành công!';
   }
 
   /// Lấy thống kê trắc nghiệm theo Screen 22
   Future<UserStatisticsModel> getStatistics() async {
-    final userId = UserSession.currentUserId;
-    if (userId == null || userId.isEmpty) {
-      return UserStatisticsModel(
-        hasData: false,
-        totalQuestions: 0,
-        message: 'Chưa có thống kê',
-        description:
-            'Bạn chưa hoàn thành câu hỏi trắc nghiệm nào. Hãy làm bài luyện tập để theo dõi điểm số tại đây nhé!',
-        subjectScores: [],
-      );
-    }
-
-    try {
-      final url = '${ApiEndpoints.userStatisticsAPI}?userId=$userId';
-      final response = await http.get(Uri.parse(url), headers: _buildHeaders()).timeout(
-            const Duration(seconds: 4),
-          );
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-        return UserStatisticsModel.fromJson(data);
-      }
-    } catch (_) {}
-
-    // Fallback mặc định khi chưa có dữ liệu hoặc offline
-    return UserStatisticsModel(
+    final defaultStats = UserStatisticsModel(
       hasData: false,
       totalQuestions: 0,
       message: 'Chưa có thống kê',
@@ -150,5 +86,20 @@ class ProfileService {
           'Bạn chưa hoàn thành câu hỏi trắc nghiệm nào. Hãy làm bài luyện tập để theo dõi điểm số tại đây nhé!',
       subjectScores: [],
     );
+
+    final userId = UserSession.currentUserId;
+    if (userId == null || userId.isEmpty) return defaultStats;
+
+    try {
+      final data = await _apiClient.get(
+        '${ApiEndpoints.userStatisticsAPI}?userId=$userId',
+        timeout: const Duration(seconds: 4),
+      );
+      if (data is Map<String, dynamic>) {
+        return UserStatisticsModel.fromJson(data);
+      }
+    } catch (_) {}
+
+    return defaultStats;
   }
 }

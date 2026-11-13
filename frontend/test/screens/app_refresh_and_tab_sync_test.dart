@@ -140,5 +140,59 @@ void main() {
       // Kiểm tra state đã chuyển sang Tab 2 thành công
       expect(navState.documentListKey.currentState, isNotNull);
     });
+
+    testWidgets('TB03: Lướt màn hình sang trái/phải chuyển tab mượt mà bằng PageView', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MainNavigationScreen(initialIndex: 0),
+        ),
+      );
+
+      final navState = tester.state<MainNavigationScreenState>(find.byType(MainNavigationScreen));
+      expect(navState, isNotNull);
+
+      // 1. Lướt từ phải sang trái trên màn hình chính -> Chuyển sang Tab 1 (Tra cứu)
+      await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+      await tester.pumpAndSettle();
+
+      // Kiểm tra icon tab Tra cứu được chọn
+      final bottomBar = tester.widget<AppBottomNavBar>(find.byType(AppBottomNavBar));
+      expect(bottomBar.currentIndex, 1);
+
+      // 2. Lướt từ trái sang phải -> Chuyển quay lại Tab 0 (Trang chủ)
+      await tester.fling(find.byType(PageView), const Offset(400, 0), 1000);
+      await tester.pumpAndSettle();
+
+      final bottomBarBack = tester.widget<AppBottomNavBar>(find.byType(AppBottomNavBar));
+      expect(bottomBarBack.currentIndex, 0);
+    });
+
+    testWidgets('TB04: Kéo giữ tương tác (drag & hold), kiểm tra ranh giới 50% để quyết định chuyển hay đàn hồi lại tab', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MainNavigationScreen(initialIndex: 0),
+        ),
+      );
+
+      final pageViewFinder = find.byType(PageView);
+      expect(pageViewFinder, findsOneWidget);
+
+      // A. Kéo chậm ít hơn 50% màn hình rồi thả tay -> Đàn hồi lại Tab 0
+      final gesture1 = await tester.startGesture(const Offset(400, 300));
+      await gesture1.moveBy(const Offset(-80, 0));
+      await tester.pump(const Duration(milliseconds: 500));
+      await gesture1.up();
+      await tester.pumpAndSettle();
+
+      final bottomBarAfterCancel = tester.widget<AppBottomNavBar>(find.byType(AppBottomNavBar));
+      expect(bottomBarAfterCancel.currentIndex, 0, reason: 'Kéo chưa qua 50% thì đàn hồi lại tab cũ');
+
+      // B. Kéo dứt khoát chuyển sang Tab 1
+      await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+      await tester.pumpAndSettle();
+
+      final bottomBarAfterSuccess = tester.widget<AppBottomNavBar>(find.byType(AppBottomNavBar));
+      expect(bottomBarAfterSuccess.currentIndex, 1, reason: 'Kéo vuốt sang tab kế tiếp');
+    });
   });
 }

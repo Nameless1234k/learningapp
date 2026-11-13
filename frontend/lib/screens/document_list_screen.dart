@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../controllers/subject_controller.dart';
 import '../models/subject_model.dart';
 import '../widgets/app_refresh_indicator.dart';
+import '../widgets/notification_bell_icon.dart';
 import 'subject_detail_screen.dart';
 
 // =========================================================================================
@@ -21,9 +22,12 @@ class DocumentListScreen extends StatefulWidget {
   State<DocumentListScreen> createState() => DocumentListScreenState();
 }
 
-class DocumentListScreenState extends State<DocumentListScreen> {
+class DocumentListScreenState extends State<DocumentListScreen> with AutomaticKeepAliveClientMixin {
   // Khởi tạo Controller xử lý logic
   final SubjectController _subjectController = SubjectController();
+
+  @override
+  bool get wantKeepAlive => true;
 
   // Biến lưu trữ dữ liệu danh sách môn học
   SubjectListModel? _subjectListData;
@@ -67,6 +71,7 @@ class DocumentListScreenState extends State<DocumentListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
@@ -96,65 +101,43 @@ class DocumentListScreenState extends State<DocumentListScreen> {
     final readSubjects = _subjectListData?.readSubjects ?? 0;
 
     return Padding(
-      padding: const EdgeInsets.only(left: 24.0, right: 24.0, top: 16.0, bottom: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Tiêu đề và số môn đã đọc (vd: "5 môn · đã đọc 4/5 môn")
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Tài liệu',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
+      padding: const EdgeInsets.only(left: 20.0, right: 20.0, top: 16.0, bottom: 8.0),
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Tiêu đề và số môn đã đọc (vd: "5 môn · đã đọc 4/5 môn")
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Tài liệu',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
+                    height: 1.15,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '$totalSubjects môn · đã đọc $readSubjects/$totalSubjects môn',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF8E8E93),
-                  fontWeight: FontWeight.w500,
+                const SizedBox(height: 2),
+                Text(
+                  '$totalSubjects môn · đã đọc $readSubjects/$totalSubjects môn',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF8E8E93),
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
-          ),
-
-          // Icon chuông thông báo có viền tròn bao quanh
-          InkWell(
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Chưa có thông báo mới nào.'),
-                  duration: Duration(seconds: 1),
-                ),
-              );
-            },
-            borderRadius: BorderRadius.circular(24),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
-                  width: 1.2,
-                ),
-              ),
-              child: Icon(
-                Icons.notifications_none_rounded,
-                color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
-                size: 24,
-              ),
+              ],
             ),
-          ),
-        ],
+
+            // Icon chuông thông báo tái sử dụng có chấm vàng đồng bộ chuẩn size 42
+            const NotificationBellIcon(size: 42),
+          ],
+        ),
       ),
     );
   }
@@ -281,7 +264,7 @@ class DocumentListScreenState extends State<DocumentListScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),

@@ -4,6 +4,7 @@ import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/status_confirm_dialog.dart';
 import '../widgets/admin_hover_button.dart';
 import '../widgets/admin_search_bar.dart';
+import '../../utils/app_toast.dart';
 
 // =========================================================================================
 // [TÊN FILE: admin_user_screen.dart]
@@ -109,15 +110,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
   }
 
   void _showToast(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
-    );
+    AppToast.show(context, message, isError: isError);
   }
 
   @override

@@ -5,20 +5,18 @@ import 'package:learningapp/controllers/forgot_password_controller.dart';
 import 'package:learningapp/controllers/verify_otp_controller.dart';
 import 'package:learningapp/controllers/reset_password_controller.dart';
 
-/**
- * =========================================================================================
- * [GIẢI THÍCH DÀNH CHO NGƯỜI HỌC CÓ KIẾN THỨC JAVA / PYTHON]:
- *
- * 1. Unit Test trong Flutter (Dart):
- *    - Sử dụng hàm group() để nhóm các test case có liên quan (tương tự test class trong JUnit / TestCase trong Python unittest).
- *    - Sử dụng hàm test() để định nghĩa 1 ca kiểm thử đơn vị (tương tự @Test trong Java hoặc def test_xxx() trong Python).
- *    - Sử dụng hàm expect(actual, expected) để so sánh kết quả (tương tự assertEquals() trong JUnit hoặc assert actual == expected trong Python).
- *
- * 2. Mục đích file kiểm thử này:
- *    - Kiểm tra tính đúng đắn của TẦNG CONTROLLER (Kiểm tra dữ liệu đầu vào - Client Validation).
- *    - Đảm bảo dữ liệu sai không bao giờ bị gửi lên Backend gây lãng phí tài nguyên mạng.
- * =========================================================================================
- */
+// =========================================================================================
+// [GIẢI THÍCH DÀNH CHO NGƯỜI HỌC CÓ KIẾN THỨC JAVA / PYTHON]:
+//
+// 1. Unit Test trong Flutter (Dart):
+//    - Sử dụng hàm group() để nhóm các test case có liên quan (tương tự test class trong JUnit / TestCase trong Python unittest).
+//    - Sử dụng hàm test() để định nghĩa 1 ca kiểm thử đơn vị (tương tự @Test trong Java hoặc def test_xxx() trong Python).
+//    - Sử dụng hàm expect(actual, expected) để so sánh kết quả (tương tự assertEquals() trong JUnit hoặc assert actual == expected trong Python).
+//
+// 2. Mục đích file kiểm thử này:
+//    - Kiểm tra tính đúng đắn của TẦNG CONTROLLER (Kiểm tra dữ liệu đầu vào - Client Validation).
+//    - Đảm bảo dữ liệu sai không bao giờ bị gửi lên Backend gây lãng phí tài nguyên mạng.
+// =========================================================================================
 
 void main() {
   // =======================================================================================

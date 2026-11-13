@@ -5,6 +5,7 @@ import '../../utils/url_helper.dart';
 import '../models/admin_user_model.dart';
 import '../models/admin_subject_model.dart';
 import '../models/admin_lesson_model.dart';
+import '../models/admin_exam_model.dart';
 
 class AdminApiService {
   // =========================================================================
@@ -231,7 +232,119 @@ class AdminApiService {
   }
 
   // =========================================================================
-  // 4. TIỆN ÍCH PHÂN GIẢI URL TÀI LIỆU (DOCUMENT URL RESOLUTION)
+  // 4. QUẢN TRỊ ĐỀ THI (EXAM MANAGEMENT)
+  // =========================================================================
+
+  Future<List<AdminExamModel>> getExams({String? subjectId, String? keyword}) async {
+    final queryParams = <String, String>{};
+    if (subjectId != null && subjectId.isNotEmpty) {
+      queryParams['subjectId'] = subjectId;
+    }
+    if (keyword != null && keyword.trim().isNotEmpty) {
+      queryParams['keyword'] = keyword.trim();
+    }
+
+    final uri = Uri.parse(ApiEndpoints.adminExamsAPI).replace(
+      queryParameters: queryParams.isNotEmpty ? queryParams : null,
+    );
+
+    final response = await http.get(uri);
+    if (response.statusCode == 200) {
+      final List data = jsonDecode(utf8.decode(response.bodyBytes));
+      return data.map((e) => AdminExamModel.fromJson(e)).toList();
+    } else {
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      throw Exception(err['message'] ?? 'Không thể tải danh sách đề thi: ${response.body}');
+    }
+  }
+
+  Future<AdminExamDetailModel> getExamDetail(String id) async {
+    final response = await http.get(Uri.parse('${ApiEndpoints.adminExamsAPI}/$id'));
+    if (response.statusCode == 200) {
+      return AdminExamDetailModel.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    } else {
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      throw Exception(err['message'] ?? 'Không thể tải thông tin đề thi');
+    }
+  }
+
+  Future<AdminExamDetailModel> createExam({
+    required String title,
+    required String subjectId,
+    required int timeLimit,
+    required List<QuestionModel> questions,
+  }) async {
+    final body = jsonEncode({
+      'title': title,
+      'subjectId': subjectId,
+      'timeLimit': timeLimit,
+      'questions': questions.map((q) => q.toJson()).toList(),
+    });
+
+    final response = await http.post(
+      Uri.parse(ApiEndpoints.adminExamsAPI),
+      headers: {'Content-Type': 'application/json; charset=UTF-8'},
+      body: body,
+    );
+
+    if (response.statusCode == 200) {
+      return AdminExamDetailModel.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    } else {
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      throw Exception(err['message'] ?? 'Lỗi khi tạo đề thi');
+    }
+  }
+
+  Future<AdminExamDetailModel> updateExam({
+    required String id,
+    required String title,
+    required String subjectId,
+    required int timeLimit,
+    required List<QuestionModel> questions,
+  }) async {
+    final body = jsonEncode({
+      'title': title,
+      'subjectId': subjectId,
+      'timeLimit': timeLimit,
+      'questions': questions.map((q) => q.toJson()).toList(),
+    });
+
+    final response = await http.put(
+      Uri.parse('${ApiEndpoints.adminExamsAPI}/$id'),
+      headers: {'Content-Type': 'application/json; charset=UTF-8'},
+      body: body,
+    );
+
+    if (response.statusCode == 200) {
+      return AdminExamDetailModel.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
+    } else {
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      throw Exception(err['message'] ?? 'Lỗi khi cập nhật đề thi');
+    }
+  }
+
+  Future<void> deleteExam(String id) async {
+    final response = await http.delete(Uri.parse('${ApiEndpoints.adminExamsAPI}/$id'));
+    if (response.statusCode != 200) {
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      throw Exception(err['message'] ?? 'Lỗi khi xóa đề thi');
+    }
+  }
+
+  Future<void> bulkDeleteExams(List<String> ids) async {
+    final response = await http.post(
+      Uri.parse(ApiEndpoints.adminExamsBulkDeleteAPI),
+      headers: {'Content-Type': 'application/json; charset=UTF-8'},
+      body: jsonEncode({'ids': ids}),
+    );
+    if (response.statusCode != 200) {
+      final err = jsonDecode(utf8.decode(response.bodyBytes));
+      throw Exception(err['message'] ?? 'Lỗi khi xóa đề thi hàng loạt');
+    }
+  }
+
+  // =========================================================================
+  // 5. TIỆN ÍCH PHÂN GIẢI URL TÀI LIỆU (DOCUMENT URL RESOLUTION)
   // =========================================================================
 
   String getDocumentFileUrl({String? documentId, String? filePath}) {

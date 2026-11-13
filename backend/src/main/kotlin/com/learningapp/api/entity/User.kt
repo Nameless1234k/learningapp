@@ -44,7 +44,7 @@ data class User(
 
     // Cột số điện thoại (có dấu ? nghĩa là nullable: cho phép để trống/null)
     @Column(name = "phone", length = 20)
-    var phone: String?,
+    var phone: String? = null,
 
     // Cột mật khẩu đã băm (BCrypt Hash), tuyệt đối không lưu mật khẩu gốc
     @Column(name = "password_hash", nullable = false)

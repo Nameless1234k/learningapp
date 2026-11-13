@@ -27,7 +27,7 @@ class PrimaryButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         elevation: 5,
-        shadowColor: const Color(0xFF15193B).withOpacity(0.5),
+        shadowColor: const Color(0xFF15193B).withValues(alpha: 0.5),
       ),
       child: Text(
         text,

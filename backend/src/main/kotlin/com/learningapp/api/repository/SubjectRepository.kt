@@ -9,9 +9,7 @@ import java.util.UUID
 
 @Repository
 interface SubjectRepository : JpaRepository<Subject, UUID> {
-    fun findAllByOrderByDisplayOrderAsc(): List<Subject>
     fun findAllByOrderByDisplayOrderAscCreatedAtAsc(): List<Subject>
-    fun findAllByOrderByCreatedAtAsc(): List<Subject>
     fun findByCode(code: String): Subject?
 
     @Query("SELECT MAX(s.displayOrder) FROM Subject s")

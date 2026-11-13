@@ -30,6 +30,26 @@ class ProfileController {
     return await _profileService.getStatistics();
   }
 
+  /// Phân tách Họ và Tên từ chuỗi họ tên đầy đủ
+  (String firstName, String lastName) splitFullName(String fullName) {
+    final trimmed = fullName.trim();
+    if (trimmed.isEmpty) return ('', '');
+    final parts = trimmed.split(RegExp(r'\s+'));
+    if (parts.length > 1) {
+      return (parts.last, parts.sublist(0, parts.length - 1).join(' '));
+    }
+    return (trimmed, '');
+  }
+
+  /// Kiểm tra tính hợp lệ sơ bộ của thông tin cá nhân
+  String? validateProfileInput({
+    required String firstName,
+    required String lastName,
+    String? phone,
+  }) {
+    return AppValidator.validateNames(firstName, lastName) ?? AppValidator.validatePhone(phone);
+  }
+
   /// 3. Cập nhật thông tin cá nhân (Họ, Tên, Số điện thoại)
   /// Trả về null nếu thành công, hoặc chuỗi String thông báo lỗi nếu thất bại.
   Future<String?> updateProfile({

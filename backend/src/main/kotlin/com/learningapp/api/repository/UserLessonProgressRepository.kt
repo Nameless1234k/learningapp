@@ -11,9 +11,6 @@ interface UserLessonProgressRepository : JpaRepository<UserLessonProgress, UserL
     fun findByUserId(userId: UUID): List<UserLessonProgress>
     fun findByUserIdAndLessonId(userId: UUID, lessonId: UUID): UserLessonProgress?
 
-    // Tìm bài đọc dở gần nhất (last_read_at muộn nhất)
-    fun findTopByUserIdOrderByLastReadAtDesc(userId: UUID): UserLessonProgress?
-
     // Lấy danh sách bài đã học của học viên theo thời gian đọc giảm dần
     fun findByUserIdOrderByLastReadAtDesc(userId: UUID): List<UserLessonProgress>
 }

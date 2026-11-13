@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../controllers/profile_controller.dart';
 import '../services/user_session.dart';
-import '../utils/app_validator.dart';
 import 'change_password_screen.dart';
 
 // =========================================================================================
@@ -52,13 +51,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _emailController.text = UserSession.currentEmail ?? '';
     final fullName = UserSession.currentFullName ?? '';
     if (fullName.isNotEmpty) {
-      final parts = fullName.trim().split(' ');
-      if (parts.length > 1) {
-        _firstNameController.text = parts.last;
-        _lastNameController.text = parts.sublist(0, parts.length - 1).join(' ');
-      } else {
-        _firstNameController.text = fullName;
-      }
+      final (first, last) = _profileController.splitFullName(fullName);
+      _firstNameController.text = first;
+      _lastNameController.text = last;
     }
 
     // 2. Fetch thông tin mới nhất từ Backend API qua Controller
@@ -136,8 +131,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final last = _lastNameController.text.trim();
     final phone = _phoneController.text.trim();
 
-    // 1. Kiểm tra tính hợp lệ sơ bộ trước khi hiển thị bảng xác nhận
-    final validationError = AppValidator.validateNames(first, last) ?? AppValidator.validatePhone(phone);
+    // 1. Kiểm tra tính hợp lệ sơ bộ qua Controller trước khi hiển thị bảng xác nhận
+    final validationError = _profileController.validateProfileInput(
+      firstName: first,
+      lastName: last,
+      phone: phone,
+    );
     if (validationError != null) {
       _showSnackBar(validationError, isError: true);
       return;

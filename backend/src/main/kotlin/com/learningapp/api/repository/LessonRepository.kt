@@ -14,9 +14,6 @@ interface LessonRepository : JpaRepository<Lesson, UUID> {
     fun findTopBySubjectIdOrderByLessonNoDesc(subjectId: UUID): Lesson?
     fun findBySubjectIdAndLessonNo(subjectId: UUID, lessonNo: Int): Lesson?
 
-    // Tìm bài đầu tiên của môn học (lesson_no nhỏ nhất, thường là Bài 1)
-    fun findTopBySubjectIdOrderByLessonNoAsc(subjectId: UUID): Lesson?
-
     // Tìm các bài kế tiếp trong cùng môn học có lesson_no lớn hơn bài hiện tại
     fun findBySubjectIdAndLessonNoGreaterThanOrderByLessonNoAsc(subjectId: UUID, lessonNo: Int): List<Lesson>
 

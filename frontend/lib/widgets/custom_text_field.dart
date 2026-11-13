@@ -39,7 +39,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
         border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF15193B).withOpacity(0.05),
+            color: const Color(0xFF15193B).withValues(alpha: 0.05),
             blurRadius: 15,
             offset: const Offset(0, 5),
           ),
@@ -76,7 +76,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
           prefixIcon: widget.prefixIcon != null
               ? Icon(
                   widget.prefixIcon,
-                  color: const Color(0xFF15193B).withOpacity(0.6),
+                  color: const Color(0xFF15193B).withValues(alpha: 0.6),
                 )
               : null,
           suffixIcon: widget.isPassword

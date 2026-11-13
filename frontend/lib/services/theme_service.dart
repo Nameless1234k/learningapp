@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
 import '../config/api_endpoints.dart';
+import 'api_client.dart';
 import 'user_session.dart';
 
 // =========================================================================================
@@ -80,40 +79,30 @@ class ThemeService {
     }
   }
 
+  static final ApiClient _apiClient = ApiClient();
+
   /// Đồng bộ thiết lập lên Backend PostgreSQL
   static Future<void> _syncToBackend(String userId, bool isDark) async {
     try {
-      final url = Uri.parse('${ApiEndpoints.userSettingsAPI}?userId=$userId');
-      final headers = <String, String>{'Content-Type': 'application/json'};
-      if (UserSession.currentToken != null && UserSession.currentToken!.isNotEmpty) {
-        headers['Authorization'] = 'Bearer ${UserSession.currentToken}';
-      }
-
-      await http.put(
-        url,
-        headers: headers,
-        body: jsonEncode({'darkMode': isDark}),
-      ).timeout(const Duration(seconds: 3));
-    } catch (_) {
-      // Khi mất mạng tạm thời, không làm gián đoạn UI
-    }
+      await _apiClient.put(
+        '${ApiEndpoints.userSettingsAPI}?userId=$userId',
+        body: {'darkMode': isDark},
+        timeout: const Duration(seconds: 3),
+      );
+    } catch (_) {}
   }
 
   /// Nạp cài đặt từ Backend sau khi đăng nhập thành công
   static Future<void> loadSettingsFromBackend(String userId) async {
     try {
-      final url = Uri.parse('${ApiEndpoints.userSettingsAPI}?userId=$userId');
-      final headers = <String, String>{'Content-Type': 'application/json'};
-      if (UserSession.currentToken != null && UserSession.currentToken!.isNotEmpty) {
-        headers['Authorization'] = 'Bearer ${UserSession.currentToken}';
-      }
-
-      final response = await http.get(url, headers: headers).timeout(const Duration(seconds: 3));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final data = await _apiClient.get(
+        '${ApiEndpoints.userSettingsAPI}?userId=$userId',
+        timeout: const Duration(seconds: 3),
+      );
+      if (data is Map && data['darkMode'] != null) {
         final bool isDark = data['darkMode'] == true;
         themeModeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
-        
+
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(_keyDarkMode, isDark);
       }

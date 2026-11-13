@@ -35,8 +35,10 @@ class ApiEndpoints {
   static const String adminUsersAPI = '$baseUrl/admin/users';
   static const String adminUsersBulkStatusAPI = '$baseUrl/admin/users/bulk-status';
   static const String adminUsersBulkDeleteAPI = '$baseUrl/admin/users/bulk-delete';
-  static const String adminSubjectsAPI = '$baseUrl/admin/subjects';
+  static const String adminSubjectsAPI = '$baseUrl/aadmin/subjects';
   static const String adminLessonsAPI = '$baseUrl/admin/lessons';
+  static const String adminExamsAPI = '$baseUrl/admin/exams';
+  static const String adminExamsBulkDeleteAPI = '$baseUrl/admin/exams/bulk-delete';
 
   // 5. Phân hệ Tài liệu & Tệp tin (Documents & Files)
   static const String documentsAPI = '$baseUrl/documents';
@@ -46,4 +48,9 @@ class ApiEndpoints {
   static const String changePasswordAPI = '$baseUrl/user/change-password';
   static const String userSettingsAPI = '$baseUrl/user/settings';
   static const String userStatisticsAPI = '$baseUrl/user/statistics';
+
+  // 7. Phân hệ Thông báo (Notifications)
+  static const String notificationsAPI = '$baseUrl/notifications';
+  static const String notificationsUnreadCountAPI = '$baseUrl/notifications/unread-count';
+  static const String notificationsMarkReadAPI = '$baseUrl/notifications/mark-read';
 }

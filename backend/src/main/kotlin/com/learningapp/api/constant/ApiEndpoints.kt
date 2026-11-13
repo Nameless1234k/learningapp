@@ -13,6 +13,7 @@ object ApiEndpoints {
         const val FORGOT_PASSWORD = "/forgot-password"
         const val VERIFY_OTP = "/verify-otp"
         const val RESET_PASSWORD = "/reset-password"
+        const val VALIDATE_TOKEN = "/validate-token"
     }
 
     object Home {
@@ -24,6 +25,7 @@ object ApiEndpoints {
         const val BASE = "$BASE_API/subjects"
         const val GET_LESSONS = "/{id}/lessons"
         const val UPDATE_PROGRESS = "/lessons/{lessonId}/progress"
+        const val NEXT_LESSON = "/lessons/{lessonId}/next"
     }
 
     object Documents {
@@ -37,6 +39,7 @@ object ApiEndpoints {
         const val USERS = "$BASE/users"
         const val SUBJECTS = "$BASE/subjects"
         const val LESSONS = "$BASE/lessons"
+        const val EXAMS = "$BASE/exams"
     }
 
     object UserProfile {
@@ -45,5 +48,11 @@ object ApiEndpoints {
         const val CHANGE_PASSWORD = "/change-password"
         const val SETTINGS = "/settings"
         const val STATISTICS = "/statistics"
+    }
+
+    object Notifications {
+        const val BASE = "$BASE_API/notifications"
+        const val UNREAD_COUNT = "/unread-count"
+        const val MARK_READ = "/mark-read"
     }
 }

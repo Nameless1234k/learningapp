@@ -21,10 +21,4 @@ import java.util.UUID
  * =========================================================================================
  */
 @Repository
-interface DocumentRepository : JpaRepository<Document, UUID> {
-
-    /**
-     * Tìm tài liệu theo tên file
-     */
-    fun findByFileName(fileName: String): Document?
-}
+interface DocumentRepository : JpaRepository<Document, UUID>

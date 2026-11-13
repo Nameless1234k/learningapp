@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/home_dashboard_model.dart';
 import '../services/user_session.dart';
+import 'notification_bell_icon.dart';
 
 // =========================================================================================
 // [TÊN FILE: home_top_header.dart]
@@ -43,6 +44,7 @@ class HomeTopHeader extends StatelessWidget {
     final isNewUser = dashboard?.isNewUser ?? false;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // 1. Avatar chữ cái tròn navy (hoặc cyan khi Dark Mode)
         Container(
@@ -119,40 +121,30 @@ class HomeTopHeader extends StatelessWidget {
           ),
         ),
 
-        // 3. Icon Chuông thông báo
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
+        // 3. Icon Chuông thông báo tái sử dụng có chấm vàng khi có thông báo
+        if (onNotificationPressed != null)
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE5E7EB),
+              ),
             ),
-          ),
-          child: IconButton(
-            icon: Icon(
-              Icons.notifications_none_rounded,
-              color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
-              size: 22,
+            child: IconButton(
+              icon: Icon(
+                Icons.notifications_none_rounded,
+                color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
+                size: 22,
+              ),
+              tooltip: 'Thông báo',
+              onPressed: onNotificationPressed,
             ),
-            tooltip: 'Thông báo',
-            onPressed: onNotificationPressed ??
-                () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('Hiện chưa có thông báo mới.'),
-                      backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF15193B),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-          ),
-        ),
+          )
+        else
+          const NotificationBellIcon(size: 42),
       ],
     );
   }

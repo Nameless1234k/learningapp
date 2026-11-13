@@ -1,4 +1,5 @@
 import '../services/auth_service.dart';
+import '../utils/app_validator.dart';
 
 // =========================================================================================
 // [TÊN FILE]: verify_otp_controller.dart
@@ -33,8 +34,8 @@ class VerifyOtpController {
       // Nếu không ném ra exception -> Xác thực thành công!
       return null;
     } catch (e) {
-      // 3. Bắt các ngoại lệ (Exception) và chuyển hóa thành thông báo dễ hiểu
-      return _parseErrorMessage(e);
+      // 3. Bắt các ngoại lệ qua AppValidator dùng chung
+      return AppValidator.formatException(e);
     }
   }
 
@@ -48,33 +49,7 @@ class VerifyOtpController {
       await _authService.forgotPassword(email);
       return null; // Gửi lại mã thành công
     } catch (e) {
-      return _parseErrorMessage(e);
+      return AppValidator.formatException(e);
     }
-  }
-
-  // Hàm tiện ích phân loại lỗi mạng / máy chủ
-  String _parseErrorMessage(dynamic e) {
-    String rawError = e.toString();
-    String errorMessage = "Đã xảy ra lỗi không xác định";
-
-    // Loại bỏ tiền tố "Exception: " nếu có
-    if (rawError.startsWith("Exception: ")) {
-      errorMessage = rawError.replaceAll("Exception: ", "");
-    } else {
-      errorMessage = rawError;
-    }
-
-    // Bắt lỗi mất kết nối mạng (tương đương IOException / ConnectionRefused trong Java)
-    if (rawError.contains("SocketException") ||
-        rawError.contains("Failed host lookup")) {
-      errorMessage = "Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng!";
-    }
-    // Bắt lỗi phản hồi không phải JSON (ví dụ server crash hoặc lỗi 502/503 trả về HTML)
-    else if (rawError.contains("FormatException") ||
-        rawError.contains("Unexpected character")) {
-      errorMessage = "Hệ thống đang bảo trì hoặc server bị lỗi.";
-    }
-
-    return errorMessage;
   }
 }
