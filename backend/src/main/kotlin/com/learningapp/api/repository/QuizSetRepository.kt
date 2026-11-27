@@ -12,7 +12,7 @@ interface QuizSetRepository : JpaRepository<QuizSet, UUID> {
     fun findBySubjectIdOrderByCreatedAtDesc(subjectId: UUID): List<QuizSet>
 
     @Query("""
-        SELECT qs FROM QuizSet qs 
+        SELECT DISTINCT qs FROM QuizSet qs 
         LEFT JOIN Subject s ON qs.subjectId = s.id 
         WHERE (:subjectId IS NULL OR qs.subjectId = :subjectId)
         AND (:keyword IS NULL OR :keyword = '' 

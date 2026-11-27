@@ -1,27 +1,62 @@
 import 'package:flutter/material.dart';
+import '../controllers/practice_controller.dart';
+import '../models/practice_model.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/notification_bell_icon.dart';
+import '../widgets/practice_exam_card.dart';
+import '../widgets/practice_featured_banner.dart';
+import '../widgets/practice_filter_chips.dart';
+import 'quiz_play_screen.dart';
 
 // =========================================================================================
 // [TÊN FILE: practice_screen.dart]
 // [VỊ TRÍ]: lib/screens/practice_screen.dart
-// [MỤC ĐÍCH]: Màn hình trắng (Placeholder) cho tính năng "Luyện tập" (Tab 4 ở Bottom Bar).
-// Dùng làm trang giữ chỗ cho các bài trắc nghiệm, giải thích (Screen 15).
+// [MỤC ĐÍCH]: Màn hình chính Tab Luyện tập (Screen 11, 12, 13).
+// - Banner nổi bật "ĐỀ MỚI NHẤT".
+// - Bộ lọc Môn học (Dropdown Menu lấy trực tiếp từ bảng Subject trong DB) & Ô tìm kiếm.
+// - Bộ 3 nút lọc Chip: [Tất cả], [Đã làm], [Chưa làm].
+// - Danh sách các bộ đề trắc nghiệm.
 // =========================================================================================
 
-class PracticeScreen extends StatelessWidget {
+class PracticeScreen extends StatefulWidget {
   const PracticeScreen({super.key});
 
   @override
+  State<PracticeScreen> createState() => _PracticeScreenState();
+}
+
+class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAliveClientMixin {
+  late final PracticeController _controller;
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = PracticeController();
+    _controller.loadDashboard();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FA),
+      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
       body: SafeArea(
         child: Column(
           children: [
-            // 1. THANH TIÊU ĐỀ ĐỒNG BỘ CHUẨN CÁC TAB
+            // 1. THANH TIÊU ĐỀ
             Padding(
               padding: const EdgeInsets.only(left: 20.0, right: 20.0, top: 16.0, bottom: 8.0),
               child: SizedBox(
@@ -45,7 +80,7 @@ class PracticeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Trắc nghiệm và ôn luyện kiến thức',
+                          'Trắc nghiệm có giải thích',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF8E8E93),
@@ -60,66 +95,268 @@ class PracticeScreen extends StatelessWidget {
               ),
             ),
 
-            // 2. PHẦN NỘI DUNG CUỘN & LÀM MỚI
+            // 2. NỘI DUNG CHÍNH (Cuộn & Làm mới)
             Expanded(
               child: AppRefreshIndicator(
-                onRefresh: () async {
-                  await Future.delayed(const Duration(milliseconds: 300));
-                },
-                child: SingleChildScrollView(
-                  physics: AppRefreshIndicator.alwaysScrollPhysics,
-                  child: Container(
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.of(context).size.height * 0.75,
+                onRefresh: () => _controller.refresh(),
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) {
+                    if (_controller.isLoading && _controller.dashboardData == null) {
+                      return SingleChildScrollView(
+                        physics: AppRefreshIndicator.alwaysScrollPhysics,
+                        child: SizedBox(
+                          height: 400,
+                          child: const Center(
+                            child: CircularProgressIndicator(color: Color(0xFF15193B)),
+                          ),
+                        ),
+                      );
+                    }
+
+                    if (_controller.errorMessage != null && _controller.dashboardData == null) {
+                      return SingleChildScrollView(
+                        physics: AppRefreshIndicator.alwaysScrollPhysics,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.error_outline_rounded, size: 48, color: Colors.red),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _controller.errorMessage!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton(
+                                  onPressed: () => _controller.loadDashboard(),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF15193B),
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: const Text('Thử lại'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    final data = _controller.dashboardData;
+                    final featured = data?.featuredExam;
+                    final exams = _controller.displayedExams;
+
+                    return SingleChildScrollView(
+                      physics: AppRefreshIndicator.alwaysScrollPhysics,
+                      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // A. BANNER "ĐỀ MỚI NHẤT"
+                          if (featured != null && _controller.searchKeyword.isEmpty && _controller.selectedSubjectId == null) ...[
+                            PracticeFeaturedBanner(
+                              exam: featured,
+                              onStart: () => _openQuiz(context, featured.id),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
+
+                          // B. BỘ LỌC THEO MÔN HỌC (Dropdown lấy trực tiếp từ Database) & TÌM KIẾM
+                          Container(
+                            padding: const EdgeInsets.all(14.0),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Nhãn Môn học
+                                Row(
+                                  children: [
+                                    const Icon(Icons.school_rounded, size: 18, color: Color(0xFF2563EB)),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Chọn môn học',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E2238),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+
+                                // Dropdown chọn Môn học
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                                    ),
+                                  ),
+                                  child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<String?>(
+                                      value: _controller.selectedSubjectId,
+                                      isExpanded: true,
+                                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                                      dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                      hint: const Text('Tất cả môn học'),
+                                      items: [
+                                        const DropdownMenuItem<String?>(
+                                          value: null,
+                                          child: Text(
+                                            'Tất cả môn học',
+                                            style: TextStyle(fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                        ..._controller.subjects.map((sub) {
+                                          return DropdownMenuItem<String?>(
+                                            value: sub.id,
+                                            child: Text(
+                                              sub.name,
+                                              style: const TextStyle(fontWeight: FontWeight.w500),
+                                            ),
+                                          );
+                                        }),
+                                      ],
+                                      onChanged: (val) {
+                                        _controller.setSubjectFilter(val);
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Ô tìm kiếm đề thi
+                                TextField(
+                                  controller: _searchController,
+                                  onChanged: (val) => _controller.setSearchKeyword(val),
+                                  decoration: InputDecoration(
+                                    hintText: 'Tìm kiếm tên đề thi...',
+                                    hintStyle: TextStyle(
+                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF94A3B8),
+                                      fontSize: 13.5,
+                                    ),
+                                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                                    suffixIcon: _searchController.text.isNotEmpty
+                                        ? IconButton(
+                                            icon: const Icon(Icons.clear_rounded, size: 18),
+                                            onPressed: () {
+                                              _searchController.clear();
+                                              _controller.setSearchKeyword('');
+                                            },
+                                          )
+                                        : null,
+                                    filled: true,
+                                    fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(
+                                        color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(
+                                        color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+
+                          // C. THANH BỘ LỌC 3 NÚT CHIP: Tất cả | Đã làm | Chưa làm (Dùng Wrap chống tràn giao diện)
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 10,
+                            children: [
+                              Text(
+                                'Danh sách đề thi (${exams.length})',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
+                                ),
+                              ),
+                              PracticeFilterChips(
+                                currentFilter: _controller.currentFilter,
+                                onFilterChanged: (filter) => _controller.setFilter(filter),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+
+                          // D. DANH SÁCH ĐỀ THI
+                          if (exams.isEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 48.0),
+                              child: Center(
+                                child: Text(
+                                  _controller.currentFilter == PracticeFilter.completed
+                                      ? 'Bạn chưa hoàn thành bộ đề nào phù hợp.'
+                                      : (_controller.currentFilter == PracticeFilter.uncompleted
+                                          ? 'Bạn đã hoàn thành tất cả các đề thuộc môn này!'
+                                          : 'Không tìm thấy bộ đề nào phù hợp với bộ lọc.'),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ] else ...[
+                            ...exams.map((exam) => PracticeExamCard(
+                              exam: exam,
+                              onTap: () => _openQuiz(context, exam.id),
+                            )),
+                          ],
+                          const SizedBox(height: 24),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 32.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Icon minh họa cho tính năng làm bài tập, thi thử
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF334155).withValues(alpha: 0.5)
-                        : const Color(0xFF15193B).withValues(alpha: 0.06),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.checklist_rounded,
-                    size: 64,
-                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  'Luyện tập trắc nghiệm',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF15193B),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Tính năng luyện tập trắc nghiệm có lời giải thích chi tiết đang được hoàn thiện.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
       ),
-    ),
-    ],
-    ),
-    ),
     );
+  }
+
+  /// Mở màn hình làm bài thi trắc nghiệm
+  Future<void> _openQuiz(BuildContext context, String quizSetId) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => QuizPlayScreen(quizSetId: quizSetId),
+      ),
+    );
+    // Khi quay về trang Luyện tập: cập nhật giao diện ngay lập tức để hiển thị điểm cao nhất mới
+    if (mounted) {
+      _controller.refresh();
+    }
   }
 }

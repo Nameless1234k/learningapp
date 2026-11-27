@@ -70,6 +70,50 @@ class AdminApiService {
     }
   }
 
+  Future<List<Map<String, String>>> getNotificationTypes() async {
+    try {
+      final response = await http.get(Uri.parse(ApiEndpoints.adminNotificationTypesAPI));
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
+        return data.map((e) => {
+          'value': e['value'].toString(),
+          'label': e['label'].toString(),
+        }).toList();
+      }
+    } catch (_) {}
+
+    // Fallback chuẩn theo ràng buộc CHECK trong database (chk_notifications_type)
+    return const [
+      {'value': 'system', 'label': 'Hệ thống (system)'},
+      {'value': 'reminder', 'label': 'Nhắc nhở học tập (reminder)'},
+      {'value': 'other', 'label': 'Khác (other)'},
+    ];
+  }
+
+  Future<int> sendNotification({
+    required List<String> userIds,
+    required String type,
+    required String title,
+    String? body,
+  }) async {
+    final response = await http.post(
+      Uri.parse(ApiEndpoints.adminNotificationsSendAPI),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'userIds': userIds,
+        'type': type,
+        'title': title,
+        'body': body,
+      }),
+    );
+    if (response.statusCode == 200) {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      return (data['count'] as num?)?.toInt() ?? userIds.length;
+    } else {
+      throw Exception('Lỗi gửi thông báo: ${response.body}');
+    }
+  }
+
   // =========================================================================
   // 2. QUẢN LÝ MÔN HỌC (SUBJECT MANAGEMENT)
   // =========================================================================

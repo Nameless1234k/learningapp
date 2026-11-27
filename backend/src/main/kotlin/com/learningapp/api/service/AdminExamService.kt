@@ -19,7 +19,9 @@ class AdminExamService(
     private val questionOptionRepository: QuestionOptionRepository,
     private val quizSetQuestionRepository: QuizSetQuestionRepository,
     private val subjectRepository: SubjectRepository,
-    private val lessonRepository: LessonRepository
+    private val lessonRepository: LessonRepository,
+    private val quizAnswerRepository: QuizAnswerRepository,
+    private val quizAttemptRepository: QuizAttemptRepository
 ) {
     private val displayDateFormatter = DateTimeFormatter.ofPattern("d/M/yyyy")
 
@@ -78,6 +80,7 @@ class AdminExamService(
                 lessonId = q?.lessonId,
                 lessonTitle = q?.lessonId?.let { lessonMap[it]?.title },
                 content = q?.content ?: "",
+                explanation = q?.explanation,
                 order = sq.questionOrder,
                 options = qOptions.map { opt ->
                     QuestionOptionDTO(
@@ -138,23 +141,115 @@ class AdminExamService(
         existingQuizSet.subjectId = request.subjectId
         existingQuizSet.timeLimit = request.timeLimit
         existingQuizSet.totalQuestions = request.questions.size
-        quizSetRepository.save(existingQuizSet)
+        quizSetRepository.saveAndFlush(existingQuizSet)
 
-        // Lấy danh sách câu hỏi cũ của đề này để xóa liên kết và dọn dẹp
+        // Lấy danh sách câu hỏi cũ của đề này để quản lý dọn dẹp
         val oldSetQuestions = quizSetQuestionRepository.findByQuizSetIdOrderByQuestionOrderAsc(id)
-        val oldQuestionIds = oldSetQuestions.map { it.questionId }
+        val oldQuestionIds = oldSetQuestions.map { it.questionId }.toSet()
 
-        // Xóa liên kết quiz_set_questions cũ
-        quizSetQuestionRepository.deleteByQuizSetId(id)
-
-        // Xóa options và questions cũ của đề này
-        if (oldQuestionIds.isNotEmpty()) {
-            questionOptionRepository.deleteByQuestionIdIn(oldQuestionIds)
-            questionRepository.deleteAllById(oldQuestionIds)
+        // 1. Nếu admin sửa hoặc xóa câu hỏi cũ: Xóa sạch lịch sử làm bài và điểm số của đề thi này
+        if (hasExistingQuestionsChanged(oldQuestionIds, request.questions)) {
+            val attempts = quizAttemptRepository.findByQuizSetIdIn(listOf(id))
+            val attemptIds = attempts.mapNotNull { it.id }
+            if (attemptIds.isNotEmpty()) {
+                quizAnswerRepository.deleteByAttemptIdIn(attemptIds)
+                quizAttemptRepository.deleteByQuizSetIdIn(listOf(id))
+            }
         }
 
-        // Lưu danh sách câu hỏi và options mới
-        saveQuestionsAndOptions(id, request.subjectId, request.questions)
+        // 2. Xóa toàn bộ liên kết quiz_set_questions cũ của đề này qua JPQL @Modifying trực tiếp
+        quizSetQuestionRepository.deleteByQuizSetId(id)
+
+        // 2. Cập nhật câu hỏi cũ hoặc tạo mới câu hỏi theo danh sách từ form
+        val currentQuestionIds = mutableSetOf<UUID>()
+        val newSetQuestions = mutableListOf<QuizSetQuestion>()
+
+        request.questions.forEachIndexed { index, qDto ->
+            val questionOrder = index + 1
+            val questionId: UUID
+
+            val existingQuestion = if (qDto.id != null) {
+                questionRepository.findById(qDto.id).orElse(null)
+            } else null
+
+            if (existingQuestion != null) {
+                // Cập nhật câu hỏi đã có (giữ nguyên ID để không phá vỡ liên kết bài làm của học sinh)
+                existingQuestion.subjectId = request.subjectId
+                existingQuestion.lessonId = qDto.lessonId
+                existingQuestion.content = qDto.content.trim()
+                existingQuestion.explanation = qDto.explanation?.trim()
+                val savedQ = questionRepository.saveAndFlush(existingQuestion)
+                questionId = savedQ.id!!
+
+                // Cập nhật các đáp án A, B, C, D của câu hỏi này
+                val existingOptions = questionOptionRepository.findByQuestionIdOrderByOptionKeyAsc(questionId)
+                    .associateBy { it.optionKey.uppercase() }
+
+                val optionsToSave = mutableListOf<QuestionOption>()
+                for (optDto in qDto.options) {
+                    val key = optDto.optionKey.trim().uppercase()
+                    val existingOpt = existingOptions[key]
+                    if (existingOpt != null) {
+                        existingOpt.content = optDto.content.trim()
+                        existingOpt.isCorrect = optDto.isCorrect
+                        optionsToSave.add(existingOpt)
+                    } else {
+                        optionsToSave.add(
+                            QuestionOption(
+                                questionId = questionId,
+                                optionKey = key,
+                                content = optDto.content.trim(),
+                                isCorrect = optDto.isCorrect
+                            )
+                        )
+                    }
+                }
+                questionOptionRepository.saveAllAndFlush(optionsToSave)
+            } else {
+                // Tạo mới câu hỏi
+                val newQuestion = Question(
+                    subjectId = request.subjectId,
+                    lessonId = qDto.lessonId,
+                    content = qDto.content.trim(),
+                    explanation = qDto.explanation?.trim()
+                )
+                val savedQuestion = questionRepository.saveAndFlush(newQuestion)
+                questionId = savedQuestion.id ?: throw IllegalStateException("Lưu câu hỏi thất bại!")
+
+                val optionEntities = qDto.options.map { opt ->
+                    QuestionOption(
+                        questionId = questionId,
+                        optionKey = opt.optionKey.trim().uppercase(),
+                        content = opt.content.trim(),
+                        isCorrect = opt.isCorrect
+                    )
+                }
+                questionOptionRepository.saveAllAndFlush(optionEntities)
+            }
+
+            currentQuestionIds.add(questionId)
+            newSetQuestions.add(
+                QuizSetQuestion(
+                    quizSetId = id,
+                    questionId = questionId,
+                    questionOrder = questionOrder
+                )
+            )
+        }
+
+        // Lưu tất cả liên kết quiz_set_questions mới
+        quizSetQuestionRepository.saveAllAndFlush(newSetQuestions)
+
+        // 3. Dọn dẹp câu hỏi bị admin xóa khỏi đề thi nếu không còn thuộc đề nào khác
+        val removedQuestionIds = oldQuestionIds - currentQuestionIds
+        for (qId in removedQuestionIds) {
+            val isUsedInOtherExam = quizSetQuestionRepository.existsByQuestionId(qId)
+            if (!isUsedInOtherExam) {
+                quizAnswerRepository.deleteByQuestionId(qId)
+                questionOptionRepository.deleteByQuestionId(qId)
+                questionRepository.deleteById(qId)
+            }
+        }
 
         return getExamDetail(id)
     }
@@ -167,6 +262,7 @@ class AdminExamService(
 
     /**
      * Xóa nhiều đề thi cùng lúc (Bulk Delete)
+     * Áp dụng Cascade Delete: Xóa sạch toàn bộ lượt thi, câu trả lời của học sinh liên quan đến đề thi này
      */
     @Transactional
     fun bulkDeleteExams(ids: List<UUID>): ApiResponse {
@@ -174,17 +270,35 @@ class AdminExamService(
             throw IllegalArgumentException("Vui lòng chọn ít nhất 1 đề thi để xóa!")
         }
 
+        // 1. Lấy danh sách câu hỏi thuộc các đề thi cần xóa
         val setQuestions = quizSetQuestionRepository.findByQuizSetIdIn(ids)
-        val questionIds = setQuestions.map { it.questionId }
+        val questionIds = setQuestions.map { it.questionId }.toSet()
 
-        quizSetQuestionRepository.deleteByQuizSetIdIn(ids)
-
-        if (questionIds.isNotEmpty()) {
-            questionOptionRepository.deleteByQuestionIdIn(questionIds)
-            questionRepository.deleteAllById(questionIds)
+        // 2. Cascade Delete: Xóa toàn bộ kết quả thi của học sinh đối với các đề thi này
+        val attempts = quizAttemptRepository.findByQuizSetIdIn(ids)
+        val attemptIds = attempts.mapNotNull { it.id }
+        if (attemptIds.isNotEmpty()) {
+            quizAnswerRepository.deleteByAttemptIdIn(attemptIds)
+            quizAttemptRepository.deleteByQuizSetIdIn(ids)
         }
 
+        // 3. Xóa liên kết đề thi - câu hỏi trong quiz_set_questions
+        quizSetQuestionRepository.deleteByQuizSetIdIn(ids)
+
+        // 4. Xóa đề thi trong quiz_sets
         quizSetRepository.deleteAllById(ids)
+        quizSetRepository.flush()
+
+        // 5. Dọn dẹp câu hỏi và options nếu câu hỏi không còn nằm trong đề thi nào khác
+        for (qId in questionIds) {
+            val isUsedInOtherExam = quizSetQuestionRepository.existsByQuestionId(qId)
+            if (!isUsedInOtherExam) {
+                quizAnswerRepository.deleteByQuestionId(qId)
+                questionOptionRepository.deleteByQuestionId(qId)
+                questionRepository.deleteById(qId)
+            }
+        }
+
         val message = if (ids.size == 1) "Đã xóa đề thi thành công!" else "Đã xóa ${ids.size} đề thi thành công!"
         return ApiResponse(success = true, message = message)
     }
@@ -193,6 +307,7 @@ class AdminExamService(
      * Helper: Lưu danh sách câu hỏi, options và tạo liên kết trong quiz_set_questions
      */
     private fun saveQuestionsAndOptions(quizSetId: UUID, subjectId: UUID, questions: List<QuestionDTO>) {
+        val setQuestions = mutableListOf<QuizSetQuestion>()
         questions.forEachIndexed { index, qDto ->
             val questionOrder = index + 1
 
@@ -200,18 +315,20 @@ class AdminExamService(
             val questionEntity = Question(
                 subjectId = subjectId,
                 lessonId = qDto.lessonId,
-                content = qDto.content.trim()
+                content = qDto.content.trim(),
+                explanation = qDto.explanation?.trim()
             )
             val savedQuestion = questionRepository.save(questionEntity)
             val questionId = savedQuestion.id ?: throw IllegalStateException("Lưu câu hỏi thất bại!")
 
             // 2. Lưu liên kết vào quiz_set_questions
-            val setQuestion = QuizSetQuestion(
-                quizSetId = quizSetId,
-                questionId = questionId,
-                questionOrder = questionOrder
+            setQuestions.add(
+                QuizSetQuestion(
+                    quizSetId = quizSetId,
+                    questionId = questionId,
+                    questionOrder = questionOrder
+                )
             )
-            quizSetQuestionRepository.save(setQuestion)
 
             // 3. Lưu các đáp án A, B, C, D vào question_options
             val optionEntities = qDto.options.map { opt ->
@@ -224,6 +341,7 @@ class AdminExamService(
             }
             questionOptionRepository.saveAll(optionEntities)
         }
+        quizSetQuestionRepository.saveAll(setQuestions)
     }
 
     /**
@@ -271,5 +389,48 @@ class AdminExamService(
                 throw IllegalArgumentException("Câu $orderNum chỉ được phép có đúng 1 đáp án chính xác!")
             }
         }
+    }
+
+    /**
+     * Ponytail Refactor: Kiểm tra xem các câu hỏi cũ trong đề thi có bị thay đổi nội dung, đáp án, hoặc bị xóa bớt hay không
+     */
+    private fun hasExistingQuestionsChanged(
+        oldQuestionIds: Set<UUID>,
+        requestQuestions: List<QuestionDTO>
+    ): Boolean {
+        val requestQuestionIds = requestQuestions.mapNotNull { it.id }.toSet()
+        if (oldQuestionIds.any { it !in requestQuestionIds }) {
+            return true // Có câu hỏi cũ bị xóa khỏi đề
+        }
+
+        if (oldQuestionIds.isEmpty()) return false
+
+        val oldQuestionsMap = questionRepository.findAllById(oldQuestionIds).associateBy { it.id }
+        val oldOptionsMap = questionOptionRepository.findByQuestionIdIn(oldQuestionIds.toList()).groupBy { it.questionId }
+
+        for (qDto in requestQuestions) {
+            val qId = qDto.id ?: continue
+            if (!oldQuestionIds.contains(qId)) continue
+
+            val oldQ = oldQuestionsMap[qId] ?: return true
+            if (oldQ.content.trim() != qDto.content.trim() ||
+                (oldQ.explanation?.trim() ?: "") != (qDto.explanation?.trim() ?: "") ||
+                oldQ.lessonId != qDto.lessonId
+            ) {
+                return true
+            }
+
+            val oldOpts = oldOptionsMap[qId]?.associateBy { it.optionKey.uppercase() } ?: emptyMap()
+            if (oldOpts.size != qDto.options.size) return true
+
+            for (optDto in qDto.options) {
+                val key = optDto.optionKey.trim().uppercase()
+                val oldOpt = oldOpts[key] ?: return true
+                if (oldOpt.content.trim() != optDto.content.trim() || oldOpt.isCorrect != optDto.isCorrect) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 }

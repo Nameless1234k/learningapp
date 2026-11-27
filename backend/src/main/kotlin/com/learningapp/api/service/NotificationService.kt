@@ -57,4 +57,80 @@ class NotificationService(
     fun markAllAsRead(userId: UUID): Int {
         return notificationRepository.markAllAsReadByUserId(userId)
     }
+
+    companion object {
+        private val LABEL_MAP = mapOf(
+            "system" to "Hệ thống (system)",
+            "reminder" to "Nhắc nhở học tập (reminder)",
+            "other" to "Khác (other)",
+            "new_document" to "Tài liệu mới (new_document)",
+            "streak" to "Chuỗi ngày học (streak)",
+            "quiz_result" to "Kết quả thi/luyện tập (quiz_result)"
+        )
+    }
+
+    /**
+     * Lấy danh sách các loại thông báo chuẩn đọc động từ ràng buộc CHECK trong database PostgreSQL.
+     */
+    fun getNotificationTypes(): List<com.learningapp.api.dto.notification.NotificationTypeDTO> {
+        val typesFromDb = mutableListOf<String>()
+        try {
+            val constraintDef = notificationRepository.findCheckConstraintDefinition()
+            if (!constraintDef.isNullOrBlank()) {
+                val regex = Regex("'([a-zA-Z0-9_-]+)'")
+                val matches = regex.findAll(constraintDef)
+                for (match in matches) {
+                    val typeValue = match.groupValues[1]
+                    if (!typesFromDb.contains(typeValue)) {
+                        typesFromDb.add(typeValue)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // Trường hợp chạy test H2 hoặc lỗi kết nối, fallback danh sách mặc định
+        }
+
+        val effectiveTypes = if (typesFromDb.isNotEmpty()) {
+            typesFromDb
+        } else {
+            listOf("reminder", "system", "other")
+        }
+
+        return effectiveTypes.map { type ->
+            val label = LABEL_MAP[type] ?: "${type.replaceFirstChar { it.uppercase() }} ($type)"
+            com.learningapp.api.dto.notification.NotificationTypeDTO(value = type, label = label)
+        }
+    }
+
+    /**
+     * Gửi thông báo hàng loạt đến danh sách người dùng được chọn.
+     */
+    @Transactional
+    fun sendNotificationToUsers(
+        userIds: List<UUID>,
+        type: String,
+        title: String,
+        body: String?
+    ): Int {
+        if (userIds.isEmpty()) return 0
+        val allowedTypes = getNotificationTypes().map { it.value }.toSet()
+        val normalizedType = type.trim().lowercase()
+        val safeType = if (allowedTypes.contains(normalizedType)) normalizedType else (allowedTypes.firstOrNull() ?: "system")
+        val safeTitle = title.trim()
+        val safeBody = body?.trim()?.ifEmpty { null }
+        val now = java.time.LocalDateTime.now()
+
+        val notifications = userIds.distinct().map { userId ->
+            com.learningapp.api.entity.Notification(
+                userId = userId,
+                type = safeType,
+                title = safeTitle,
+                body = safeBody,
+                isRead = false,
+                createdAt = now
+            )
+        }
+        notificationRepository.saveAll(notifications)
+        return notifications.size
+    }
 }

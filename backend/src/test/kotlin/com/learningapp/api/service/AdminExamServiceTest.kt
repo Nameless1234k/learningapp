@@ -41,6 +41,12 @@ class AdminExamServiceTest {
     @Mock
     private lateinit var lessonRepository: LessonRepository
 
+    @Mock
+    private lateinit var quizAnswerRepository: QuizAnswerRepository
+
+    @Mock
+    private lateinit var quizAttemptRepository: QuizAttemptRepository
+
     @InjectMocks
     private lateinit var adminExamService: AdminExamService
 

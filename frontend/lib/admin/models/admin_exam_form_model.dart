@@ -32,17 +32,20 @@ class QuestionFormItem {
   String? id;
   String? selectedLessonId; // Null nếu "Không gắn bài" (mặc định)
   final TextEditingController contentController;
+  final TextEditingController explanationController;
   final List<OptionFormItem> options;
 
   QuestionFormItem({
     this.id,
     this.selectedLessonId,
     required this.contentController,
+    required this.explanationController,
     required this.options,
   });
 
   void dispose() {
     contentController.dispose();
+    explanationController.dispose();
     for (final opt in options) {
       opt.dispose();
     }

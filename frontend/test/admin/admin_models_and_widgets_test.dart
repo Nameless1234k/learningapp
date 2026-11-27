@@ -6,6 +6,7 @@ import 'package:learningapp/admin/models/admin_lesson_model.dart';
 import 'package:learningapp/admin/controllers/admin_auth_controller.dart';
 import 'package:learningapp/admin/widgets/delete_confirm_dialog.dart';
 import 'package:learningapp/admin/widgets/subject_dialog.dart';
+import 'package:learningapp/admin/widgets/admin_notification_dialog.dart';
 
 void main() {
   group('Admin Models Tests', () {
@@ -150,6 +151,72 @@ void main() {
 
       expect(find.text('Vui lòng nhập tên môn học'), findsOneWidget);
       expect(find.text('Vui lòng nhập mã môn học'), findsOneWidget);
+    });
+
+    testWidgets('TC07 - AdminNotificationDialog kiểm tra giao diện và xác thực trường nhập thông báo', (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      String? sentType;
+      String? sentTitle;
+      String? sentBody;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  AdminNotificationDialog.show(
+                    context,
+                    targetUserCount: 3,
+                    onSend: (type, title, body) async {
+                      sentType = type;
+                      sentTitle = title;
+                      sentBody = body;
+                    },
+                  );
+                },
+                child: const Text('Open Notification Dialog'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Notification Dialog'));
+      await tester.pumpAndSettle();
+
+      // Kiểm tra tiêu đề và số lượng tài khoản nhận
+      expect(find.text('Gửi thông báo'), findsNWidgets(2)); // Header và Nút bấm
+      expect(find.text('Gửi thông báo đến 3 tài khoản đã chọn'), findsOneWidget);
+      expect(find.text('Loại thông báo (type)'), findsOneWidget);
+      expect(find.text('Hệ thống (system)'), findsOneWidget);
+      expect(find.text('Tiêu đề thông báo *'), findsOneWidget);
+      expect(find.text('Nội dung chi tiết (tùy chọn)'), findsOneWidget);
+
+      // Bấm nút gửi khi chưa nhập tiêu đề -> hiện lỗi validation
+      final sendBtnFinder = find.widgetWithText(ElevatedButton, 'Gửi thông báo');
+      await tester.tap(sendBtnFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Vui lòng nhập tiêu đề thông báo'), findsOneWidget);
+
+      // Nhập tiêu đề và nội dung
+      await tester.enterText(find.byType(TextFormField).first, 'Cập nhật hệ thống');
+      await tester.enterText(find.byType(TextFormField).last, 'Hệ thống bảo trì lúc 23:00');
+      await tester.pumpAndSettle();
+
+      await tester.tap(sendBtnFinder);
+      await tester.pumpAndSettle();
+
+      expect(sentType, 'system');
+      expect(sentTitle, 'Cập nhật hệ thống');
+      expect(sentBody, 'Hệ thống bảo trì lúc 23:00');
     });
   });
 }

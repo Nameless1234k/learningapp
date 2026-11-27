@@ -11,12 +11,12 @@ class SubjectDialog extends StatefulWidget {
     required this.onSave,
   });
 
-  static Future<void> show(
+  static Future<bool?> show(
     BuildContext context, {
     AdminSubjectModel? initialSubject,
     required Future<void> Function(String code, String name, int displayOrder) onSave,
   }) {
-    return showDialog(
+    return showDialog<bool>(
       context: context,
       barrierDismissible: true,
       builder: (ctx) => SubjectDialog(
@@ -67,7 +67,7 @@ class _SubjectDialogState extends State<SubjectDialog> {
       final order = widget.initialSubject?.displayOrder ?? 1;
 
       await widget.onSave(code, name, order);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() {
         _isLoading = false;

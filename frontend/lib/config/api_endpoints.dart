@@ -35,10 +35,12 @@ class ApiEndpoints {
   static const String adminUsersAPI = '$baseUrl/admin/users';
   static const String adminUsersBulkStatusAPI = '$baseUrl/admin/users/bulk-status';
   static const String adminUsersBulkDeleteAPI = '$baseUrl/admin/users/bulk-delete';
-  static const String adminSubjectsAPI = '$baseUrl/aadmin/subjects';
+  static const String adminSubjectsAPI = '$baseUrl/admin/subjects';
   static const String adminLessonsAPI = '$baseUrl/admin/lessons';
   static const String adminExamsAPI = '$baseUrl/admin/exams';
   static const String adminExamsBulkDeleteAPI = '$baseUrl/admin/exams/bulk-delete';
+  static const String adminNotificationsSendAPI = '$baseUrl/admin/notifications/send';
+  static const String adminNotificationTypesAPI = '$baseUrl/admin/notifications/types';
 
   // 5. Phân hệ Tài liệu & Tệp tin (Documents & Files)
   static const String documentsAPI = '$baseUrl/documents';
@@ -53,4 +55,9 @@ class ApiEndpoints {
   static const String notificationsAPI = '$baseUrl/notifications';
   static const String notificationsUnreadCountAPI = '$baseUrl/notifications/unread-count';
   static const String notificationsMarkReadAPI = '$baseUrl/notifications/mark-read';
+
+  // 8. Phân hệ Luyện tập (Practice & Quiz)
+  static const String practiceDashboardAPI = '$baseUrl/practice/dashboard';
+  static const String practicePlayExamAPI = '$baseUrl/practice/exams'; // + '/{id}/play'
+  static const String practiceSubmitExamAPI = '$baseUrl/practice/exams'; // + '/{id}/submit'
 }

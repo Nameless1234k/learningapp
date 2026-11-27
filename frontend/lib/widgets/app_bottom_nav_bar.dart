@@ -47,6 +47,14 @@ class AppBottomNavBar extends StatelessWidget {
             const indicatorWidth = 40.0;
 
             Widget buildIndicator() {
+              if (totalWidth <= 0.0 || totalWidth.isNaN || totalWidth.isInfinite) {
+                return const SizedBox.shrink();
+              }
+
+              final double maxLeft = (totalWidth - indicatorWidth) > 0.0
+                  ? (totalWidth - indicatorWidth)
+                  : 0.0;
+
               if (pageController != null) {
                 return AnimatedBuilder(
                   animation: pageController!,
@@ -54,11 +62,12 @@ class AppBottomNavBar extends StatelessWidget {
                     final double page = (pageController!.hasClients && pageController!.page != null)
                         ? pageController!.page!
                         : currentIndex.toDouble();
-                    final double indicatorLeft = (page + 0.5) * tabWidth - (indicatorWidth / 2);
+                    final double rawLeft = (page + 0.5) * tabWidth - (indicatorWidth / 2);
+                    final double indicatorLeft = rawLeft.isFinite ? rawLeft : 0.0;
 
                     return Positioned(
                       top: 0,
-                      left: indicatorLeft.clamp(0.0, totalWidth - indicatorWidth),
+                      left: indicatorLeft.clamp(0.0, maxLeft),
                       child: Container(
                         width: indicatorWidth,
                         height: 3.0,
@@ -72,9 +81,11 @@ class AppBottomNavBar extends StatelessWidget {
                 );
               }
 
+              final double rawLeft = (currentIndex + 0.5) * tabWidth - (indicatorWidth / 2);
+              final double indicatorLeft = rawLeft.isFinite ? rawLeft : 0.0;
               return Positioned(
                 top: 0,
-                left: (currentIndex + 0.5) * tabWidth - (indicatorWidth / 2),
+                left: indicatorLeft.clamp(0.0, maxLeft),
                 child: Container(
                   width: indicatorWidth,
                   height: 3.0,

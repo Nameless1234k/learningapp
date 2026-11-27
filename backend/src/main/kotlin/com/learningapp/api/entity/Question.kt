@@ -20,6 +20,9 @@ data class Question(
     @Column(name = "content", nullable = false, columnDefinition = "TEXT")
     var content: String,
 
+    @Column(name = "explanation", columnDefinition = "TEXT")
+    var explanation: String? = null,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     var createdAt: LocalDateTime = LocalDateTime.now()
 )

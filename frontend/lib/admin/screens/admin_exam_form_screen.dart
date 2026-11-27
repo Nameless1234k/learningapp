@@ -505,47 +505,52 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
 
   Widget _buildQuestionCard(int qIndex, QuestionFormItem qItem, List<AdminLessonModel> lessonsOfSub) {
     return Column(
+      key: ValueKey(qItem),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Hàng trên: "Câu X" + Nhãn trường "Câu hỏi liên quan đến" (không khung, không icon) + Dropdown chọn bài học + Nút xóa câu hỏi
-        Row(
+        // Hàng trên dùng Wrap để chống tràn layout (RenderFlex overflow) trên màn hình hẹp
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 10,
           children: [
-            Text(
-              'Câu ${qIndex + 1}',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E2238),
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Câu ${qIndex + 1}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF1E2238),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Text(
+                  'Liên quan đến',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _LessonDropdown(
+                  selectedLessonId: qItem.selectedLessonId,
+                  lessons: lessonsOfSub,
+                  cleanLessonTitle: _controller.cleanLessonTitle,
+                  onChanged: (val) {
+                    _controller.setQuestionLesson(qIndex, val);
+                  },
+                ),
+              ],
             ),
-            const SizedBox(width: 20),
-
-            // Nhãn trường "Câu hỏi liên quan đến": Không bỏ trong khung, không có icon
-            const Text(
-              'Câu hỏi liên quan đến',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Dropdown chọn Bài học với hover sạch đẹp, mặc định "Không gắn bài"
-            _LessonDropdown(
-              selectedLessonId: qItem.selectedLessonId,
-              lessons: lessonsOfSub,
-              cleanLessonTitle: _controller.cleanLessonTitle,
-              onChanged: (val) {
-                _controller.setQuestionLesson(qIndex, val);
-              },
-            ),
-
-            const Spacer(),
 
             // Nút icon thùng rác đỏ xóa câu hỏi
             IconButton(
               onPressed: () {
+                FocusScope.of(context).unfocus(); // Hủy focus bàn phím trước khi xóa để tránh lỗi TextInput
                 try {
                   _controller.removeQuestion(qIndex);
                 } catch (e) {
@@ -561,6 +566,7 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
 
         // Textarea: Nhập nội dung câu hỏi
         TextFormField(
+          key: ValueKey('content_${qItem.hashCode}'),
           controller: qItem.contentController,
           maxLines: 3,
           decoration: InputDecoration(
@@ -696,6 +702,46 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
             ),
           );
         }),
+        const SizedBox(height: 6),
+        // Ô nhập Lời giải thích / Chú thích cho đáp án (Vùng nhập liệu rộng hơn câu hỏi: maxLines 5)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 10.0),
+              child: Icon(Icons.lightbulb_outline_rounded, color: Color(0xFFF59E0B), size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextFormField(
+                key: ValueKey('explanation_${qItem.hashCode}'),
+                controller: qItem.explanationController,
+                maxLines: 5,
+                decoration: InputDecoration(
+                  labelText: 'Lời giải thích / Chú thích cho đáp án (để trống nếu không có)',
+                  labelStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13.5, fontWeight: FontWeight.w500),
+                  hintText: 'Nhập giải thích chi tiết...',
+                  hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFF1E2238), width: 1.5),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

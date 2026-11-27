@@ -193,8 +193,8 @@ void main() {
   });
 
   group('AdminExamFormScreen Widget Tests', () {
-    testWidgets('TC-UI-01: "Câu hỏi liên quan đến" là văn bản thuần (không icon, không khung) và mặc định hiển thị "Không gắn bài"', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1400, 900));
+    testWidgets('TC-UI-01: "Trích dẫn" là văn bản thuần (không icon, không khung) và mặc định hiển thị "Không gắn bài"', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 1400));
 
       await tester.pumpWidget(
         MaterialApp(
@@ -207,8 +207,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Kiểm tra nhãn "Câu hỏi liên quan đến" hiển thị
-      final labelFinder = find.text('Câu hỏi liên quan đến');
+      // 1. Kiểm tra nhãn "Trích dẫn" hiển thị
+      final labelFinder = find.text('Trích dẫn');
       expect(labelFinder, findsOneWidget);
 
       // 2. Đảm bảo KHÔNG còn Icon Icons.menu_book_outlined cạnh nhãn
@@ -218,7 +218,9 @@ void main() {
       expect(find.text('Không gắn bài'), findsAtLeastNWidgets(1));
 
       // 4. Nhấn nút "Thêm câu hỏi", câu 2 cũng phải hiển thị "Không gắn bài"
-      await tester.tap(find.text('Thêm câu hỏi'));
+      final addBtn = find.text('Thêm câu hỏi');
+      await tester.ensureVisible(addBtn);
+      await tester.tap(addBtn);
       await tester.pumpAndSettle();
 
       expect(find.text('Câu 2'), findsOneWidget);

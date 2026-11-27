@@ -67,7 +67,7 @@ class LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA), // Nền xanh xám nhạt cực sang
+      backgroundColor: const Color(0xFFF8FAFC), // Nền sáng trắng thanh lịch, làm nổi bật ô nhập liệu
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(

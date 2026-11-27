@@ -4,6 +4,7 @@ import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/status_confirm_dialog.dart';
 import '../widgets/admin_hover_button.dart';
 import '../widgets/admin_search_bar.dart';
+import '../widgets/admin_notification_dialog.dart';
 import '../../utils/app_toast.dart';
 
 // =========================================================================================
@@ -109,6 +110,27 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     }
   }
 
+  Future<void> _handleNotificationAction() async {
+    final selectedCount = _controller.selectedIds.length;
+    if (selectedCount == 0) {
+      _showToast('Vui lòng chọn ít nhất một tài khoản để gửi thông báo!', isError: true);
+      return;
+    }
+
+    await AdminNotificationDialog.show(
+      context,
+      targetUserCount: selectedCount,
+      onSend: (type, title, body) async {
+        final count = await _controller.sendNotificationToSelectedUsers(
+          type: type,
+          title: title,
+          body: body,
+        );
+        _showToast('Đã gửi thông báo thành công đến $count tài khoản!');
+      },
+    );
+  }
+
   void _showToast(String message, {bool isError = false}) {
     AppToast.show(context, message, isError: isError);
   }
@@ -158,7 +180,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
               ),
               const SizedBox(height: 24),
 
-              // 2. Action Toolbar: Tạm khóa | Kích hoạt | Xóa
+              // 2. Action Toolbar: Tạm khóa | Kích hoạt | Xóa | Thông báo
               Row(
                 children: [
                   AdminHoverButton(
@@ -194,6 +216,18 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                     borderColor: const Color(0xFFFECACA),
                     hoverBorderColor: const Color(0xFFEF4444),
                     hoverTextColor: const Color(0xFFB91C1C),
+                  ),
+                  const SizedBox(width: 10),
+                  AdminHoverButton(
+                    onTap: _handleNotificationAction,
+                    icon: Icons.notifications_active_outlined,
+                    label: 'Thông báo',
+                    textColor: const Color(0xFFB45309), // Amber 700
+                    backgroundColor: Colors.white,
+                    hoverBackgroundColor: const Color(0xFFFFFBEB), // Amber 50
+                    borderColor: const Color(0xFFFDE68A), // Amber 200
+                    hoverBorderColor: const Color(0xFFF59E0B), // Amber 500
+                    hoverTextColor: const Color(0xFF92400E), // Amber 800
                   ),
                 ],
               ),

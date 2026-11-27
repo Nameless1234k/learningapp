@@ -46,10 +46,17 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
     _controller.setSubTab(index);
   }
 
+  void _showToast(String message, {bool isError = false}) {
+    AppToast.show(context, message, isError: isError);
+  }
+
   // Action: Thêm
-  void _handleAdd() {
-    if (_controller.isLessonTab) {
-      LessonDialog.show(
+  Future<void> _handleAdd() async {
+    final isLesson = _controller.isLessonTab;
+    final typeName = isLesson ? 'bài học' : 'môn học';
+
+    if (isLesson) {
+      final result = await LessonDialog.show(
         context,
         subjects: _controller.subjects,
         onSave: ({required title, required subjectId, required lessonNo, fileBytes, fileName, removeFile = false}) async {
@@ -63,8 +70,11 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
+      if (result == true) {
+        _showToast('Đã thêm $typeName thành công!');
+      }
     } else {
-      SubjectDialog.show(
+      final result = await SubjectDialog.show(
         context,
         onSave: (code, name, displayOrder) async {
           await _controller.createSubject(
@@ -75,22 +85,28 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
+      if (result == true) {
+        _showToast('Đã thêm $typeName thành công!');
+      }
     }
   }
 
   // Action: Sửa
-  void _handleEdit() {
+  Future<void> _handleEdit() async {
     final String selectedId;
     try {
       selectedId = _controller.getSingleSelectedIdForEdit();
     } catch (e) {
-      AppToast.show(context, e.toString().replaceAll("Exception: ", ""), isError: true);
+      _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
       return;
     }
 
-    if (_controller.isLessonTab) {
+    final isLesson = _controller.isLessonTab;
+    final typeName = isLesson ? 'bài học' : 'môn học';
+
+    if (isLesson) {
       final lesson = _controller.lessons.firstWhere((l) => l.id == selectedId);
-      LessonDialog.show(
+      final result = await LessonDialog.show(
         context,
         subjects: _controller.subjects,
         initialLesson: lesson,
@@ -107,9 +123,12 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
+      if (result == true) {
+        _showToast('Đã cập nhật $typeName thành công!');
+      }
     } else {
       final subject = _controller.subjects.firstWhere((s) => s.id == selectedId);
-      SubjectDialog.show(
+      final result = await SubjectDialog.show(
         context,
         initialSubject: subject,
         onSave: (code, name, displayOrder) async {
@@ -122,6 +141,9 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
+      if (result == true) {
+        _showToast('Đã cập nhật $typeName thành công!');
+      }
     }
   }
 
@@ -131,7 +153,7 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
     final typeName = _controller.isLessonTab ? 'bài học' : 'môn học';
 
     if (count == 0) {
-      AppToast.show(context, 'Vui lòng chọn ít nhất 1 $typeName để xóa!', isError: true);
+      _showToast('Vui lòng chọn ít nhất 1 $typeName để xóa!', isError: true);
       return;
     }
 
@@ -145,10 +167,10 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       try {
         await _controller.deleteSelectedItems(currentKeyword: _searchController.text);
         if (!mounted) return;
-        AppToast.show(context, 'Đã xóa thành công $count $typeName!');
+        _showToast('Đã xóa thành công $count $typeName!');
       } catch (e) {
         if (!mounted) return;
-        AppToast.show(context, e.toString().replaceAll("Exception: ", ""), isError: true);
+        _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
       }
     }
   }

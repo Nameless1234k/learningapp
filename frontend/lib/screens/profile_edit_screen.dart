@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/profile_controller.dart';
 import '../services/user_session.dart';
+import '../utils/app_toast.dart';
 import 'change_password_screen.dart';
 
 // =========================================================================================
@@ -138,7 +139,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       phone: phone,
     );
     if (validationError != null) {
-      _showSnackBar(validationError, isError: true);
+      AppToast.error(context, validationError);
       return;
     }
 
@@ -160,23 +161,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     setState(() => _isSaving = false);
 
     if (error != null) {
-      _showSnackBar(error, isError: true);
+      AppToast.error(context, error);
     } else {
       _hasSavedChanges = true;
-      _showSnackBar('Cập nhật thông tin thành công!', isError: false);
+      AppToast.success(context, 'Cập nhật thông tin thành công!');
       // Vẫn ở nguyên trong trang thông tin cá nhân theo yêu cầu (không tự động thoát ra ngoài)!
     }
-  }
-
-  void _showSnackBar(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.redAccent : const Color(0xFF10B981),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
   }
 
   @override

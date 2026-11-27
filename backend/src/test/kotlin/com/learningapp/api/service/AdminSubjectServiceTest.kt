@@ -3,6 +3,7 @@ package com.learningapp.api.service
 import com.learningapp.api.dto.admin.AdminSubjectRequest
 import com.learningapp.api.entity.Subject
 import com.learningapp.api.repository.LessonRepository
+import com.learningapp.api.repository.QuestionRepository
 import com.learningapp.api.repository.SubjectRepository
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -24,6 +25,9 @@ class AdminSubjectServiceTest {
 
     @Mock
     private lateinit var lessonRepository: LessonRepository
+
+    @Mock
+    private lateinit var questionRepository: QuestionRepository
 
     @InjectMocks
     private lateinit var adminSubjectService: AdminSubjectService

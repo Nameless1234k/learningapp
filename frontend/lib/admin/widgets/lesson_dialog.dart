@@ -22,7 +22,7 @@ class LessonDialog extends StatefulWidget {
     required this.onSave,
   });
 
-  static Future<void> show(
+  static Future<bool?> show(
     BuildContext context, {
     AdminLessonModel? initialLesson,
     required List<AdminSubjectModel> subjects,
@@ -35,7 +35,7 @@ class LessonDialog extends StatefulWidget {
       bool removeFile,
     }) onSave,
   }) {
-    return showDialog(
+    return showDialog<bool>(
       context: context,
       barrierDismissible: true,
       builder: (ctx) => LessonDialog(
@@ -155,7 +155,7 @@ class _LessonDialogState extends State<LessonDialog> {
         fileName: _selectedFileName,
         removeFile: removeFile,
       );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() {
         _isLoading = false;

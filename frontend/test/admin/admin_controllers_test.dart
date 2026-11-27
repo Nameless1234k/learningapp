@@ -153,6 +153,13 @@ void main() {
         throwsA(isA<Exception>()),
       );
     });
+
+    test('TC-CTRL-06: sendNotificationToSelectedUsers ném ngoại lệ khi chưa chọn tài khoản nào', () async {
+      expect(
+        () => userController.sendNotificationToSelectedUsers(type: 'system', title: 'Thông báo test'),
+        throwsA(isA<Exception>()),
+      );
+    });
   });
 
   group('AdminDocumentController Unit Tests (MVC)', () {

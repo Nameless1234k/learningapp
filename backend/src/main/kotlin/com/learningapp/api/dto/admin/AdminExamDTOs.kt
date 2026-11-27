@@ -24,6 +24,7 @@ data class QuestionDTO(
     val lessonId: UUID? = null,
     val lessonTitle: String? = null,
     val content: String,
+    val explanation: String? = null,
     val order: Int = 1,
     val options: List<QuestionOptionDTO> = emptyList()
 )

@@ -278,7 +278,8 @@ class AdminDocumentController extends ChangeNotifier {
   Future<void> deleteSelectedItems({String? currentKeyword}) async {
     if (_selectedItemIds.isEmpty) return;
 
-    for (final id in _selectedItemIds) {
+    final idsToDelete = _selectedItemIds.toList();
+    for (final id in idsToDelete) {
       if (_selectedSubTab == 0) {
         await _apiService.deleteLesson(id);
       } else {

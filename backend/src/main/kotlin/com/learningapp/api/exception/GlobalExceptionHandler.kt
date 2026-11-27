@@ -9,6 +9,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /**
  * =========================================================================================
@@ -83,6 +84,8 @@ class GlobalExceptionHandler {
         val message = when {
             rootCause.contains("uq_lessons_subject_no", ignoreCase = true) ->
                 "Số thứ tự bài học này đã được sử dụng trong môn học! Vui lòng chọn số khác."
+            rootCause.contains("uq_quiz_question_order", ignoreCase = true) ->
+                "Thứ tự câu hỏi trong đề thi bị trùng lặp!"
             rootCause.contains("duplicate key", ignoreCase = true) ->
                 "Dữ liệu gửi lên đã tồn tại trong hệ thống (trùng lặp dữ liệu)!"
             rootCause.contains("violates foreign key", ignoreCase = true) ->
@@ -93,6 +96,16 @@ class GlobalExceptionHandler {
         return ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
             .body(ApiResponse(success = false, message = message))
+    }
+
+    /**
+     * Bắt lỗi khi không tìm thấy endpoint hoặc tài nguyên tĩnh (HTTP 404 Not Found).
+     */
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun handleNoResourceFound(ex: NoResourceFoundException): ResponseEntity<ApiResponse> {
+        return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(ApiResponse(success = false, message = "Không tìm thấy đường dẫn hoặc tài nguyên: /${ex.resourcePath}"))
     }
 
     /**

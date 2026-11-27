@@ -314,9 +314,7 @@ class SubjectDetailScreenState extends State<SubjectDetailScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 14.0),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(16.0),
-        border: isDark ? Border.all(color: const Color(0xFF334155), width: 1.2) : null,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
@@ -325,7 +323,16 @@ class SubjectDetailScreenState extends State<SubjectDetailScreen> {
           ),
         ],
       ),
-      child: ListTile(
+      child: Material(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16.0),
+          side: isDark
+              ? const BorderSide(color: Color(0xFF334155), width: 1.2)
+              : BorderSide.none,
+        ),
+        child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
         // Icon bài học dạng tròn có màu nổi bật bên trái
         leading: Container(
@@ -466,6 +473,7 @@ class SubjectDetailScreenState extends State<SubjectDetailScreen> {
           });
         },
       ),
-    );
-  }
+    ),
+  );
+}
 }

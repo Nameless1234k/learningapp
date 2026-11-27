@@ -1,9 +1,32 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_navigation_screen.dart';
 import 'services/theme_service.dart';
 import 'services/user_session.dart';
 import 'widgets/auth_wrapper.dart';
+
+/// Cấu hình hành vi cuộn chuẩn cho Web và Desktop:
+/// Khắc phục triệt để lỗi "The Scrollbar's ScrollController has no ScrollPosition attached"
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+      };
+
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
+    // Chỉ tự động vẽ scrollbar nếu ScrollController đã được đính kèm vị trí cuộn hợp lệ
+    if (details.controller == null) {
+      return child;
+    }
+    return super.buildScrollbar(context, child, details);
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +45,7 @@ class LearningApp extends StatelessWidget {
       builder: (context, currentThemeMode, _) {
         return MaterialApp(
           title: 'Learning App',
+          scrollBehavior: const AppScrollBehavior(),
           themeMode: currentThemeMode,
           // Tắt hoạt ảnh lerp 200ms mặc định của Flutter để chuyển theme tức thì, loại bỏ hoàn toàn giật/khựng
           themeAnimationDuration: Duration.zero,

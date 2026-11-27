@@ -98,7 +98,7 @@ void main() {
       expect(find.text('Mật khẩu'), findsOneWidget);
 
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, const Color(0xFFF5F7FA));
+      expect(scaffold.backgroundColor, const Color(0xFFF8FAFC));
     });
   });
 }

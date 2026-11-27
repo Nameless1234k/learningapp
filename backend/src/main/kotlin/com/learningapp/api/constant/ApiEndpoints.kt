@@ -40,6 +40,7 @@ object ApiEndpoints {
         const val SUBJECTS = "$BASE/subjects"
         const val LESSONS = "$BASE/lessons"
         const val EXAMS = "$BASE/exams"
+        const val NOTIFICATIONS = "$BASE/notifications"
     }
 
     object UserProfile {
@@ -54,5 +55,12 @@ object ApiEndpoints {
         const val BASE = "$BASE_API/notifications"
         const val UNREAD_COUNT = "/unread-count"
         const val MARK_READ = "/mark-read"
+    }
+
+    object Practice {
+        const val BASE = "$BASE_API/practice"
+        const val DASHBOARD = "/dashboard"
+        const val PLAY = "/exams/{id}/play"
+        const val SUBMIT = "/exams/{id}/submit"
     }
 }

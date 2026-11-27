@@ -76,6 +76,7 @@ class AdminExamFormController extends ChangeNotifier {
           id: q.id,
           selectedLessonId: q.lessonId,
           contentController: TextEditingController(text: q.content),
+          explanationController: TextEditingController(text: q.explanation ?? ''),
           options: optItems,
         ));
       }
@@ -137,6 +138,7 @@ class AdminExamFormController extends ChangeNotifier {
     _questions.add(QuestionFormItem(
       selectedLessonId: null, // Mặc định: Không gắn bài
       contentController: TextEditingController(),
+      explanationController: TextEditingController(),
       options: optItems,
     ));
     notifyListeners();
@@ -236,10 +238,12 @@ class AdminExamFormController extends ChangeNotifier {
       final idx = entry.key;
       final qItem = entry.value;
 
+      final exp = qItem.explanationController.text.trim();
       return QuestionModel(
         id: qItem.id,
         lessonId: qItem.selectedLessonId,
         content: qItem.contentController.text.trim(),
+        explanation: exp.isNotEmpty ? exp : null,
         order: idx + 1,
         options: qItem.options.map((opt) {
           return QuestionOptionModel(

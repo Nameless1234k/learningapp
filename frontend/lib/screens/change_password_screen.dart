@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../controllers/profile_controller.dart';
+import '../utils/app_toast.dart';
 
 // =========================================================================================
 // [TÊN FILE: change_password_screen.dart]
@@ -50,22 +51,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     setState(() => _isLoading = false);
 
     if (error != null) {
-      _showSnackBar(error, isError: true);
+      AppToast.error(context, error);
     } else {
-      _showSnackBar('Đổi mật khẩu thành công!', isError: false);
+      AppToast.success(context, 'Đổi mật khẩu thành công!');
       Navigator.pop(context);
     }
-  }
-
-  void _showSnackBar(String message, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.redAccent : const Color(0xFF10B981),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-    );
   }
 
   @override

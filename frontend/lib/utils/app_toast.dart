@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 /// Tiện ích hiển thị thông báo nổi (Toast / SnackBar) dùng chung cho toàn bộ ứng dụng
 class AppToast {
+  static void success(BuildContext context, String message) => show(context, message, isError: false);
+  static void error(BuildContext context, String message) => show(context, message, isError: true);
+
   static void show(
     BuildContext context,
     String message, {

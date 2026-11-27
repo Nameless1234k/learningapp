@@ -145,8 +145,9 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       // PageView cho phép vuốt giữ (drag & hold) hiển thị đồng thời 2 màn hình song song theo thời gian thực (giống Facebook)
-      // Sử dụng CustomTabScrollPhysics: Dễ dàng tùy chỉnh tốc độ vuốt nhanh (minFlingVelocity) và độ dài quãng đường lướt (dragDistanceThreshold)
+      // pageSnapping: false -> Bắt buộc để Flutter không bọc PageScrollPhysics mặc định đè lên CustomTabScrollPhysics
       body: PageView(
+        pageSnapping: false,
         controller: pageController,
         onPageChanged: _onPageChanged,
         physics: const CustomTabScrollPhysics(parent: ClampingScrollPhysics()),
@@ -166,25 +167,25 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
 }
 
 /// =========================================================================================
-/// [BỘ ĐIỀU CHỈNH ĐỘ NHẠY LƯỚT / VUỐT GIỮA CÁC TAB]:
-/// Tùy chỉnh trực tiếp 2 thông số này để thay đổi độ dài và tốc độ vuốt tab theo ý bạn:
+/// [BỘ ĐIỀU CHỈNH VUỐT TAB - PHONG CÁCH PONYTAIL SENIOR]:
+/// - Giữ nguyên cử chỉ vuốt kéo mượt mà theo thời gian thực (realtime indicator).
+/// - Triệt tiêu quán tính phóng vọt: Dù vuốt mạnh hay nhẹ đều CHỈ chuyển sang tab kề bên (±1 tab).
+/// - Không can thiệp vào các cú click tab Bottom Bar -> Chuyển tab lập tức, 100% không bị giật lại!
 /// =========================================================================================
 class CustomTabScrollPhysics extends ScrollPhysics {
   /// 1. TỐC ĐỘ VUỐT NHANH TỐI THIỂU (pixels/giây):
-  /// - Tăng số này lên (ví dụ: 800, 1000, 1200) -> Phải quẹt tay thật nhanh mới chuyển tab.
-  /// - Mặc định trước đây của Flutter rất thấp (~100), nên chỉ cần quẹt nhẹ là nhảy.
+  /// - Khi quẹt tay nhanh (vận tốc > minFlingVelocity), kích hoạt đổi tab ngay
   final double minFlingVelocity;
 
-  /// 2. ĐỘ DÀI QUÃNG ĐƯỜNG KÉO TỐI THIỂU (tỉ lệ từ 0.0 đến 1.0, tương ứng 0% đến 100% màn hình):
-  /// - Mặc định 0.45 (tức 45% màn hình): Bạn phải kéo qua 45% chiều rộng màn hình thì thả tay mới sang tab mới;
-  ///   nếu kéo dưới 45% mà thả tay ra thì sẽ tự động đàn hồi (spring back) trở lại tab cũ!
-  /// - Muốn phải kéo thật dài mới sang: tăng lên 0.50 (50%) hoặc 0.60 (60%).
+  /// 2. ĐỘ DÀI QUÃNG ĐƯỜNG KÉO TỐI THIỂU (0.4 = 40% màn hình):
+  /// - Khi kéo chậm thả tay: kéo qua 40% màn hình thì sang tab mới, dưới 40% tự động đàn hồi về tab cũ
   final double dragDistanceThreshold;
 
   const CustomTabScrollPhysics({
     super.parent,
-    this.minFlingVelocity = 1000.0,        // <-- [TÙY CHỈNH 1]: Tốc độ vuốt nhanh (pixels/s)
-    this.dragDistanceThreshold = 0.35,   // <-- [TÙY CHỈNH 2]: Độ dài quãng đường kéo (45% màn hình)
+    this.minFlingVelocity = 1000.0,
+    this.dragDistanceThreshold = 0.4
+    ,
   });
 
   @override
@@ -196,51 +197,51 @@ class CustomTabScrollPhysics extends ScrollPhysics {
     );
   }
 
-  double _getPage(ScrollMetrics position) {
-    return position.pixels / position.viewportDimension;
-  }
-
-  double _getPixels(ScrollMetrics position, double page) {
-    return page * position.viewportDimension;
-  }
-
-  double _getTargetPixels(ScrollMetrics position, Tolerance tolerance, double velocity) {
-    final double currentPage = _getPage(position);
-    final int basePage = currentPage.floor();
-    final double fraction = currentPage - basePage;
-
-    // A. Nếu người dùng vuốt nhanh (Fling): yêu cầu vận tốc lớn hơn minFlingVelocity VÀ đã kéo tối thiểu 15%
-    if (velocity < -minFlingVelocity && fraction < (1.0 - 0.15)) {
-      return _getPixels(position, (basePage + 1).toDouble());
-    } else if (velocity > minFlingVelocity && fraction > 0.15) {
-      return _getPixels(position, basePage.toDouble());
-    }
-
-    // B. Nếu kéo giữ rồi thả tay: Kiểm tra ranh giới quãng đường kéo (dragDistanceThreshold)
-    if (fraction >= dragDistanceThreshold) {
-      return _getPixels(position, (basePage + 1).toDouble());
-    } else {
-      return _getPixels(position, basePage.toDouble());
-    }
-  }
-
   @override
   Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
+    // Nếu đang ở ngoài biên (trước tab 0 hoặc sau tab cuối)
     if ((velocity <= 0.0 && position.pixels <= position.minScrollExtent) ||
         (velocity >= 0.0 && position.pixels >= position.maxScrollExtent)) {
       return super.createBallisticSimulation(position, velocity);
     }
-    final Tolerance tolerance = toleranceFor(position);
-    final double target = _getTargetPixels(position, tolerance, velocity);
-    if (target != position.pixels) {
-      return ScrollSpringSimulation(
-        spring,
-        position.pixels,
-        target,
-        velocity,
-        tolerance: tolerance,
-      );
+
+    final double pageWidth = position.viewportDimension;
+    if (pageWidth == 0.0) return null;
+
+    final double currentPage = position.pixels / pageWidth;
+    final int basePage = currentPage.floor();
+    final double fraction = currentPage - basePage;
+
+    // 1. KHÓA CHẶT ĐÍCH ĐẾN: Điểm dừng CHỈ CÓ THỂ là basePage hoặc basePage + 1
+    int targetPage;
+    if (velocity > minFlingVelocity) {
+      // Vuốt nhanh/mạnh sang trái -> sang tab kế tiếp
+      targetPage = basePage + 1;
+    } else if (velocity < -minFlingVelocity) {
+      // Vuốt nhanh/mạnh sang phải -> lùi về tab trước (chính là basePage)
+      targetPage = basePage;
+    } else {
+      // Kéo chậm thả tay -> kiểm tra theo tỉ lệ quãng đường kéo (threshold 40%)
+      targetPage = (fraction >= dragDistanceThreshold) ? basePage + 1 : basePage;
     }
-    return null;
+
+    // Đảm bảo không vượt quá biên số trang
+    final int maxPage = (position.maxScrollExtent / pageWidth).round();
+    targetPage = targetPage.clamp(0, maxPage);
+
+    final double targetPixels = targetPage * pageWidth;
+    if (targetPixels == position.pixels) return null;
+
+    // 2. [BÍ QUYẾT PONYTAIL]: Truyền velocity = 0.0
+    // Triệt tiêu hoàn toàn lực quán tính phóng vọt (overshoot).
+    // Lò xo ScrollSpringSimulation sẽ tự động trượt mượt mà về đúng tab kế bên,
+    // TUYỆT ĐỐI không bao giờ văng sang tab thứ 3, 4 hay tab cuối!
+    return ScrollSpringSimulation(
+      spring,
+      position.pixels,
+      targetPixels,
+      0.0,
+      tolerance: toleranceFor(position),
+    );
   }
 }

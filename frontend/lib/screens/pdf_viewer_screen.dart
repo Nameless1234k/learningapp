@@ -163,10 +163,13 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with WidgetsBindingOb
 
     final totalSeconds = _accumulatedSeconds + _readingStopwatch.elapsed.inSeconds;
     final effectiveUserId = widget.userId ?? UserSession.currentUserId;
-    // Lấy vị trí trang thực tế mà người dùng đang dừng
-    final currentPage = (_pdfViewerController.pageNumber > 0)
-        ? _pdfViewerController.pageNumber
-        : _maxPageReached;
+    // Lấy vị trí trang thực tế mà người dùng đang dừng an toàn
+    int currentPage = _maxPageReached;
+    try {
+      if (_pdfViewerController.pageNumber > 0) {
+        currentPage = _pdfViewerController.pageNumber;
+      }
+    } catch (_) {}
 
     await _subjectController.syncLessonProgress(
       lessonId: widget.lessonId!,

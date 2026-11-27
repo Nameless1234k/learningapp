@@ -9,4 +9,5 @@ import java.util.UUID
 interface QuestionRepository : JpaRepository<Question, UUID> {
     fun findBySubjectId(subjectId: UUID): List<Question>
     fun findByLessonId(lessonId: UUID): List<Question>
+    fun countBySubjectId(subjectId: UUID): Long
 }

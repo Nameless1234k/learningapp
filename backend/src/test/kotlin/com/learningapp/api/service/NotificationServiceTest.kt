@@ -93,4 +93,50 @@ class NotificationServiceTest {
         assertEquals(5, count)
         verify(notificationRepository, times(1)).markAllAsReadByUserId(userId)
     }
+
+    @Test
+    @DisplayName("TC-NOTIF-SRV-05: Gửi thông báo thành công cho nhiều người dùng")
+    fun testSendNotificationToUsers_Success() {
+        val u1 = UUID.randomUUID()
+        val u2 = UUID.randomUUID()
+        val userIds = listOf(u1, u2)
+
+        val count = notificationService.sendNotificationToUsers(
+            userIds = userIds,
+            type = "reminder",
+            title = "Thông báo bài mới",
+            body = "Nội dung bài mới"
+        )
+
+        assertEquals(2, count)
+        verify(notificationRepository, times(1)).saveAll(anyList())
+    }
+
+    @Test
+    @DisplayName("TC-NOTIF-SRV-06: Gửi thông báo với danh sách người dùng rỗng trả về 0")
+    fun testSendNotificationToUsers_Empty() {
+        val count = notificationService.sendNotificationToUsers(
+            userIds = emptyList(),
+            type = "system",
+            title = "Tiêu đề",
+            body = null
+        )
+
+        assertEquals(0, count)
+        verify(notificationRepository, never()).saveAll(anyList())
+    }
+
+    @Test
+    @DisplayName("TC-NOTIF-SRV-07: getNotificationTypes đọc động từ check constraint thành công")
+    fun testGetNotificationTypes_FromConstraint() {
+        val constraintDef = "CHECK (((type)::text = ANY ((ARRAY['reminder'::character varying, 'system'::character varying, 'other'::character varying])::text[])))"
+        `when`(notificationRepository.findCheckConstraintDefinition()).thenReturn(constraintDef)
+
+        val types = notificationService.getNotificationTypes()
+
+        assertEquals(3, types.size)
+        assertEquals("reminder", types[0].value)
+        assertEquals("system", types[1].value)
+        assertEquals("other", types[2].value)
+    }
 }

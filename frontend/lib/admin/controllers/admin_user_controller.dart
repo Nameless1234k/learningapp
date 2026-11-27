@@ -154,4 +154,26 @@ class AdminUserController extends ChangeNotifier {
     await _apiService.bulkDeleteUsers(validIds);
     await loadUsers(keyword: currentKeyword);
   }
+
+  /// Gửi thông báo tới các tài khoản đã chọn trong bảng
+  Future<int> sendNotificationToSelectedUsers({
+    required String type,
+    required String title,
+    String? body,
+  }) async {
+    final ids = _selectedIds.toList();
+    if (ids.isEmpty) {
+      throw Exception('Vui lòng chọn ít nhất một tài khoản để gửi thông báo!');
+    }
+    final count = await _apiService.sendNotification(
+      userIds: ids,
+      type: type,
+      title: title,
+      body: body,
+    );
+    // Tự động bỏ chọn các tài khoản sau khi gửi thành công
+    _selectedIds.clear();
+    notifyListeners();
+    return count;
+  }
 }

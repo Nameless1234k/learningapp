@@ -71,6 +71,7 @@ class QuestionModel {
   final String? lessonId;
   final String? lessonTitle;
   final String content;
+  final String? explanation;
   final int order;
   final List<QuestionOptionModel> options;
 
@@ -79,6 +80,7 @@ class QuestionModel {
     this.lessonId,
     this.lessonTitle,
     required this.content,
+    this.explanation,
     required this.order,
     required this.options,
   });
@@ -93,6 +95,7 @@ class QuestionModel {
       lessonId: json['lessonId']?.toString(),
       lessonTitle: json['lessonTitle']?.toString(),
       content: json['content']?.toString() ?? '',
+      explanation: json['explanation']?.toString(),
       order: json['order'] is int
           ? json['order']
           : int.tryParse(json['order']?.toString() ?? '1') ?? 1,
@@ -105,6 +108,7 @@ class QuestionModel {
       if (id != null) 'id': id,
       if (lessonId != null) 'lessonId': lessonId,
       'content': content,
+      if (explanation != null) 'explanation': explanation,
       'order': order,
       'options': options.map((e) => e.toJson()).toList(),
     };

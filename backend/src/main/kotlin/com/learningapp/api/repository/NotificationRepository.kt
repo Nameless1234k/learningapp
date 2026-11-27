@@ -38,4 +38,13 @@ interface NotificationRepository : JpaRepository<Notification, UUID> {
     @Transactional
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.userId = :userId AND n.isRead = false")
     fun markAllAsReadByUserId(@Param("userId") userId: UUID): Int
+
+    /**
+     * Truy vấn trực tiếp định nghĩa ràng buộc CHECK từ PostgreSQL (chk_notifications_type)
+     */
+    @Query(
+        value = "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'notifications'::regclass AND contype = 'c' AND conname = 'chk_notifications_type'",
+        nativeQuery = true
+    )
+    fun findCheckConstraintDefinition(): String?
 }
