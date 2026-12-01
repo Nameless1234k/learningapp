@@ -12,9 +12,23 @@ import '../services/admin_api_service.dart';
 
 class AdminUserController extends ChangeNotifier {
   final AdminApiService _apiService;
+  bool _isDisposed = false;
 
   AdminUserController({AdminApiService? apiService})
       : _apiService = apiService ?? AdminApiService();
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_isDisposed) {
+      super.notifyListeners();
+    }
+  }
 
   List<AdminUserModel> _allUsers = [];
   final Set<String> _selectedIds = {};

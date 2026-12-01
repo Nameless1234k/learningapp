@@ -167,32 +167,33 @@ class AdminLessonService(
         }
 
         // 1. Kiểm tra môn học mới (nếu có đổi môn)
-        val targetSubjectId = subjectId ?: lesson.subjectId
-        if (subjectId != null && subjectId != lesson.subjectId) {
-            if (!subjectRepository.existsById(subjectId)) {
+        val originalSubjectId = lesson.subjectId
+        val targetSubjectId = subjectId ?: originalSubjectId
+        val isChangingSubject = targetSubjectId != originalSubjectId
+        if (isChangingSubject) {
+            if (!subjectRepository.existsById(targetSubjectId)) {
                 throw IllegalArgumentException("Vui lòng chọn môn học hợp lệ!")
             }
-            lesson.subjectId = subjectId
+            lesson.subjectId = targetSubjectId
         }
 
         // 2. Kiểm tra xung đột số thứ tự bài học (lessonNo)
         var conflictingLesson: Lesson? = null
         val oldLessonNo = lesson.lessonNo
+        val desiredLessonNo = lessonNo ?: oldLessonNo
 
-        if (lessonNo != null) {
-            if (lessonNo <= 0) {
-                throw IllegalArgumentException("Số thứ tự bài học phải là số nguyên dương (> 0)!")
-            }
+        if (lessonNo != null && lessonNo <= 0) {
+            throw IllegalArgumentException("Số thứ tự bài học phải là số nguyên dương (> 0)!")
+        }
 
-            if (lessonNo != lesson.lessonNo || targetSubjectId != lesson.subjectId) {
-                val existing = lessonRepository.findBySubjectIdAndLessonNo(targetSubjectId, lessonNo)
-                if (existing != null && existing.id != lesson.id) {
-                    if (targetSubjectId == lesson.subjectId) {
-                        // Cùng môn học: kích hoạt chế độ tự động hoán đổi (auto-swap)
-                        conflictingLesson = existing
-                    } else {
-                        throw IllegalArgumentException("Môn học mới đã có bài số $lessonNo ('${existing.title}')!")
-                    }
+        if (desiredLessonNo != oldLessonNo || isChangingSubject) {
+            val existing = lessonRepository.findBySubjectIdAndLessonNo(targetSubjectId, desiredLessonNo)
+            if (existing != null && existing.id != lesson.id) {
+                if (!isChangingSubject) {
+                    // Cùng môn học: kích hoạt chế độ tự động hoán đổi (auto-swap)
+                    conflictingLesson = existing
+                } else {
+                    throw IllegalArgumentException("Môn học mới đã có bài số $desiredLessonNo ('${existing.title}')!")
                 }
             }
         }
@@ -226,14 +227,13 @@ class AdminLessonService(
         }
 
         // 6. Xử lý tệp PDF
+        var oldDocIdToDelete: UUID? = null
         if (removeFile == true) {
-            val oldDocId = lesson.documentId
+            oldDocIdToDelete = lesson.documentId
             lesson.documentId = null
-            if (oldDocId != null) {
-                documentRepository.deleteById(oldDocId)
-            }
         } else if (file != null && !file.isEmpty) {
             // Nếu người dùng tải lên file PDF mới thay thế
+            oldDocIdToDelete = lesson.documentId
             val newDoc = handleFileUpload(file, subject.code, subject.id!!)
             lesson.documentId = newDoc.id
         }
@@ -241,9 +241,14 @@ class AdminLessonService(
         // 7. Lưu bài đang sửa (lúc này lesson chiếm lessonNo mới và giải phóng oldLessonNo)
         val savedLesson = lessonRepository.saveAndFlush(lesson)
 
-        // 8. Nếu có hoán đổi: gán oldLessonNo cho conflictingLesson
+        if (oldDocIdToDelete != null) {
+            deleteDocumentAndFile(oldDocIdToDelete)
+        }
+
+        // 8. Nếu có hoán đổi: gán oldLessonNo và đồng bộ tiêu đề cho conflictingLesson
         if (conflictingLesson != null) {
             conflictingLesson.lessonNo = oldLessonNo
+            conflictingLesson.title = formatLessonTitle(oldLessonNo, conflictingLesson.title)
             lessonRepository.saveAndFlush(conflictingLesson)
         }
 
@@ -279,12 +284,29 @@ class AdminLessonService(
 
         val docId = lesson.documentId
         lessonRepository.delete(lesson)
+        lessonRepository.flush()
 
         if (docId != null) {
-            documentRepository.deleteById(docId)
+            deleteDocumentAndFile(docId)
         }
 
         return ApiResponse(true, "Đã xóa bài học thành công.")
+    }
+
+    private fun deleteDocumentAndFile(docId: UUID) {
+        val oldDoc = documentRepository.findById(docId).orElse(null)
+        val oldFilePath = oldDoc?.filePath
+        if (oldFilePath != null) {
+            val cleanPath = oldFilePath.trim()
+                .removePrefix("/")
+                .removePrefix("api/documents/files/")
+                .removePrefix("documents/files/")
+            val targetFile = File(uploadDir, cleanPath)
+            if (targetFile.canonicalFile.toPath().startsWith(uploadDir.canonicalFile.toPath()) && targetFile.isFile) {
+                targetFile.delete()
+            }
+        }
+        documentRepository.deleteById(docId)
     }
 
     private fun calculateFileSize(doc: Document?): Pair<Long?, Double?> {

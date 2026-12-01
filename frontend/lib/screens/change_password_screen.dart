@@ -236,7 +236,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             alignment: Alignment.center,
             child: TextField(
               controller: controller,
+              autofillHints: null,
               obscureText: obscureText,
+              enableSuggestions: false,
+              autocorrect: false,
               style: TextStyle(
                 fontSize: 15,
                 color: isDark ? Colors.white : const Color(0xFF15193B),
@@ -245,15 +248,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                suffixIcon: IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: Icon(
-                    obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                    size: 20,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF9E9E9E),
+                suffixIcon: ExcludeFocus(
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon: Icon(
+                      obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      size: 20,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF9E9E9E),
+                    ),
+                    onPressed: onToggleObscure,
                   ),
-                  onPressed: onToggleObscure,
                 ),
               ),
             ),

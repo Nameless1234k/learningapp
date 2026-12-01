@@ -69,6 +69,7 @@ class _SubjectDialogState extends State<SubjectDialog> {
       await widget.onSave(code, name, order);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = e.toString().replaceAll("Exception: ", "");

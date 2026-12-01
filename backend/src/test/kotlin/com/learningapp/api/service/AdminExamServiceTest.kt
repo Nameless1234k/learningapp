@@ -179,4 +179,26 @@ class AdminExamServiceTest {
         }
         assertTrue(ex.message!!.contains("lớn hơn 0 phút"))
     }
+
+    @Test
+    @DisplayName("TC-EXAM-04 - getExamDetail với đề Tổng hợp (subjectId == null) trả về null và đề 0 câu không lỗi IN ()")
+    fun testGetExamDetail_NullSubjectAndEmptyQuestions() {
+        val examId = UUID.randomUUID()
+        val quizSet = QuizSet(
+            id = examId,
+            subjectId = null,
+            title = "Đề tổng hợp",
+            totalQuestions = 0,
+            timeLimit = 15,
+            createdAt = LocalDateTime.now()
+        )
+        `when`(quizSetRepository.findById(examId)).thenReturn(Optional.of(quizSet))
+        `when`(quizSetQuestionRepository.findByQuizSetIdOrderByQuestionOrderAsc(examId)).thenReturn(emptyList())
+
+        val detail = adminExamService.getExamDetail(examId)
+
+        assertNull(detail.subjectId)
+        assertEquals("Chưa phân loại", detail.subjectName)
+        assertTrue(detail.questions.isEmpty())
+    }
 }

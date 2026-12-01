@@ -12,7 +12,13 @@ import java.util.UUID
 interface QuizAttemptRepository : JpaRepository<QuizAttempt, UUID> {
     fun findByUserId(userId: UUID): List<QuizAttempt>
 
+    fun findByUserIdIn(userIds: Collection<UUID>): List<QuizAttempt>
+
+    fun findByUserIdOrderBySubmittedAtDesc(userId: UUID): List<QuizAttempt>
+
     fun findByUserIdAndQuizSetId(userId: UUID, quizSetId: UUID): List<QuizAttempt>
+
+    fun findByUserIdAndQuizSetIdOrderBySubmittedAtDesc(userId: UUID, quizSetId: UUID): List<QuizAttempt>
 
     fun findByQuizSetIdIn(quizSetIds: Collection<UUID>): List<QuizAttempt>
 
@@ -32,4 +38,8 @@ interface QuizAttemptRepository : JpaRepository<QuizAttempt, UUID> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM QuizAttempt qa WHERE qa.quizSetId IN :quizSetIds")
     fun deleteByQuizSetIdIn(@Param("quizSetIds") quizSetIds: Collection<UUID>)
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM QuizAttempt qa WHERE qa.userId IN :userIds")
+    fun deleteByUserIdIn(@Param("userIds") userIds: Collection<UUID>)
 }

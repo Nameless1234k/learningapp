@@ -43,6 +43,9 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
   /// GlobalKey quản lý state màn hình Danh sách tài liệu để kích hoạt làm mới khi chuyển tab
   final GlobalKey<DocumentListScreenState> documentListKey = GlobalKey<DocumentListScreenState>();
 
+  /// GlobalKey quản lý state màn hình Cá nhân để cập nhật biểu đồ thống kê khi làm bài xong
+  final GlobalKey<ProfileScreenState> profileScreenKey = GlobalKey<ProfileScreenState>();
+
   late final List<Widget> _screens;
 
   @override
@@ -63,9 +66,13 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
       // Tab 2: Tài liệu (Screen 9 - Danh sách môn học)
       DocumentListScreen(key: documentListKey),
       // Tab 3: Luyện tập
-      const PracticeScreen(),
+      PracticeScreen(
+        onQuizCompleted: () {
+          profileScreenKey.currentState?.refreshStatistics();
+        },
+      ),
       // Tab 4: Cá nhân
-      const ProfileScreen(),
+      ProfileScreen(key: profileScreenKey),
     ];
   }
 
@@ -108,6 +115,10 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
     if (newIndex == 2) {
       // Khi học viên bấm vào Tab 2 (Tài liệu): tự động làm mới ngầm dữ liệu danh sách môn học mới nhất
       documentListKey.currentState?.refresh(silent: true);
+    }
+    if (newIndex == 4 || prevIndex == 3) {
+      // Khi chuyển sang Tab 4 (Cá nhân) hoặc rời Tab 3 (Luyện tập): cập nhật biểu đồ điểm số
+      profileScreenKey.currentState?.refreshStatistics();
     }
   }
 

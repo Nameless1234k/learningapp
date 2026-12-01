@@ -101,6 +101,7 @@ class _AdminNotificationDialogState extends State<AdminNotificationDialog> {
       await widget.onSend(_selectedType, title, body);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = e.toString().replaceAll("Exception: ", "");

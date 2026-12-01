@@ -9,7 +9,12 @@ import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final LoginController? loginController;
+
+  const LoginScreen({
+    super.key,
+    this.loginController,
+  });
 
   @override
   LoginScreenState createState() => LoginScreenState();
@@ -18,8 +23,15 @@ class LoginScreen extends StatefulWidget {
 class LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final LoginController _loginController = LoginController();
+  FocusNode? _emailFocusNode;
+  FocusNode? _passwordFocusNode;
+  LoginController? _defaultLoginController;
   bool _isLoading = false;
+
+  FocusNode get _effectiveEmailFocusNode => _emailFocusNode ??= FocusNode();
+  FocusNode get _effectivePasswordFocusNode => _passwordFocusNode ??= FocusNode();
+  LoginController get _effectiveLoginController =>
+      widget.loginController ?? (_defaultLoginController ??= LoginController());
 
   // [MỤC ĐÍCH FILE]: Giao diện thuần túy, quản lý các TextController, trạng thái loading UI, hiển thị thông báo.
   // Mọi tương tác UI (SnackBar, Chuyển trang) bắt buộc phải nằm ở đây, không nằm trong Controller.
@@ -28,33 +40,51 @@ class LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _emailFocusNode?.dispose();
+    _passwordFocusNode?.dispose();
     super.dispose();
   }
 
   void _login() async {
+    if (_isLoading) return;
+
     // 1. Tự Screen bật trạng thái Loading
     setState(() { _isLoading = true; });
 
-    // 2. Chuyển cho Controller xử lý logic mạng
-    String? errorMessage = await _loginController.login(
-      email: _emailController.text.trim(), 
-      password: _passwordController.text.trim(),
-    );
+    String? errorMessage;
+    try {
+      // 2. Chuyển cho Controller xử lý logic mạng
+      errorMessage = await _effectiveLoginController.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+    } catch (e) {
+      errorMessage = e.toString().replaceAll('Exception: ', '');
+    } finally {
+      if (mounted) {
+        // 3. Tắt trạng thái Loading
+        setState(() { _isLoading = false; });
+      }
+    }
 
     if (!mounted) return; // Nếu màn hình đã bị đóng thì ngừng xử lý
 
-    // 3. Tắt trạng thái Loading
-    setState(() { _isLoading = false; });
-
     // 4. Quyết định hành động UI dựa trên kết quả Logic
     if (errorMessage != null) {
-      // Có lỗi -> Hiển thị SnackBar đỏ
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(errorMessage),
-        backgroundColor: Colors.redAccent,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ));
+      // Có lỗi -> Hiển thị SnackBar đỏ như cũ và trả focus về ô cần sửa
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ));
+      if (_emailController.text.trim().isEmpty) {
+        _effectiveEmailFocusNode.requestFocus();
+      } else {
+        _effectivePasswordFocusNode.requestFocus();
+      }
     } else {
       // Thành công -> Chuyển sang Màn hình chính có Bottom Navigation Bar (mặc định mở Tab Trang chủ)
       Navigator.pushReplacement(
@@ -70,6 +100,7 @@ class LoginScreenState extends State<LoginScreen> {
       backgroundColor: const Color(0xFFF8FAFC), // Nền sáng trắng thanh lịch, làm nổi bật ô nhập liệu
       body: SafeArea(
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -87,6 +118,7 @@ class LoginScreenState extends State<LoginScreen> {
                     const InputLabel(text: 'Email của bạn'),
                     CustomTextField(
                       controller: _emailController,
+                      focusNode: _effectiveEmailFocusNode,
                       hintText: 'ví dụ: username@gmail.com',
                       keyboardType: TextInputType.emailAddress,
                       prefixIcon: Icons.email_outlined,
@@ -95,7 +127,7 @@ class LoginScreenState extends State<LoginScreen> {
                         if (_passwordController.text.isNotEmpty) {
                           _login();
                         } else {
-                          FocusScope.of(context).nextFocus();
+                          _effectivePasswordFocusNode.requestFocus();
                         }
                       },
                     ),
@@ -103,6 +135,7 @@ class LoginScreenState extends State<LoginScreen> {
                     const InputLabel(text: 'Mật khẩu'),
                     CustomTextField(
                       controller: _passwordController,
+                      focusNode: _effectivePasswordFocusNode,
                       hintText: 'Nhập mật khẩu',
                       isPassword: true,
                       prefixIcon: Icons.lock_outline,

@@ -283,6 +283,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with WidgetsBindingOb
                 canShowScrollStatus: true,
                 enableDoubleTapZooming: true,
                 onDocumentLoaded: (PdfDocumentLoadedDetails details) {
+                  if (!mounted) return;
                   setState(() {
                     _isLoading = false;
                     _hasError = false;
@@ -314,6 +315,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with WidgetsBindingOb
                   }
                 },
                 onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {
+                  if (!mounted) return;
                   setState(() {
                     _isLoading = false;
                     _hasError = true;

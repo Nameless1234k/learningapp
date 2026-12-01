@@ -51,6 +51,9 @@ class QuizPlayController extends ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
+  String? _submitErrorMessage;
+  String? get submitErrorMessage => _submitErrorMessage;
+
   PracticePlayQuizModel? _quizData;
   PracticePlayQuizModel? get quizData => _quizData;
 
@@ -131,6 +134,7 @@ class QuizPlayController extends ChangeNotifier {
   Future<void> loadQuiz() async {
     _isLoading = true;
     _errorMessage = null;
+    _submitErrorMessage = null;
     notifyListeners();
 
     try {
@@ -144,8 +148,14 @@ class QuizPlayController extends ChangeNotifier {
       _startTime = DateTime.now();
       _errorMessage = null;
 
-      // Khởi động bộ đếm ngược thời gian từ timeLimit của đề thi
-      _startCountdown(data.timeLimit);
+      // Chỉ khởi động bộ đếm ngược khi đề thi có câu hỏi
+      if (data.questions.isNotEmpty) {
+        _startCountdown(data.timeLimit);
+      } else {
+        _countdownTimer?.cancel();
+        _remainingSeconds = 0;
+        _isTimeUp = false;
+      }
     } catch (e) {
       _errorMessage = e.toString().replaceAll('Exception: ', '');
     } finally {
@@ -160,7 +170,12 @@ class QuizPlayController extends ChangeNotifier {
     final totalMinutes = timeLimitMinutes > 0 ? timeLimitMinutes : 20;
     _remainingSeconds = totalMinutes * 60;
     _isTimeUp = false;
+    _startTimerLoop();
+  }
 
+  /// Chạy vòng lặp đếm ngược mỗi giây từ giá trị [_remainingSeconds] hiện tại
+  void _startTimerLoop() {
+    _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_remainingSeconds > 0) {
         _remainingSeconds--;
@@ -228,12 +243,13 @@ class QuizPlayController extends ChangeNotifier {
   }
 
   /// Nộp bài thi lên server (tự động hoặc người dùng nhấn nộp)
+  /// Khi lỗi mạng, giữ nguyên toàn bộ bài làm trong RAM và lưu thông báo vào [submitErrorMessage].
   Future<QuizResultModel?> submitQuiz() async {
-    if (_quizData == null) return null;
+    if (_quizData == null || _isSubmitting) return null;
 
     _countdownTimer?.cancel();
     _isSubmitting = true;
-    _errorMessage = null;
+    _submitErrorMessage = null;
     notifyListeners();
 
     try {
@@ -257,7 +273,11 @@ class QuizPlayController extends ChangeNotifier {
       _result = res;
       return res;
     } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      _submitErrorMessage = e.toString().replaceAll('Exception: ', '');
+      // Nếu chưa hết giờ mà nộp lỗi mạng thì cho đồng hồ chạy tiếp
+      if (!_isTimeUp && _remainingSeconds > 0) {
+        _startTimerLoop();
+      }
       return null;
     } finally {
       _isSubmitting = false;
@@ -274,7 +294,8 @@ class QuizPlayController extends ChangeNotifier {
     _flaggedQuestionIds.clear();
     _startTime = DateTime.now();
     _result = null;
-    if (_quizData != null) {
+    _submitErrorMessage = null;
+    if (_quizData != null && _quizData!.questions.isNotEmpty) {
       _startCountdown(_quizData!.timeLimit);
     }
     notifyListeners();

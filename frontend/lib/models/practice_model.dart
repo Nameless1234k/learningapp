@@ -166,24 +166,79 @@ class PracticePlayQuizModel {
   }
 }
 
+class QuizAttemptSummaryModel {
+  final String attemptId;
+  final int score;
+  final int correctCount;
+  final int totalQuestions;
+  final int? timeSpentSeconds;
+  final DateTime? submittedAt;
+
+  QuizAttemptSummaryModel({
+    required this.attemptId,
+    required this.score,
+    required this.correctCount,
+    required this.totalQuestions,
+    this.timeSpentSeconds,
+    this.submittedAt,
+  });
+
+  factory QuizAttemptSummaryModel.fromJson(Map<String, dynamic> json) {
+    return QuizAttemptSummaryModel(
+      attemptId: json['attemptId']?.toString() ?? '',
+      score: json['score'] is int
+          ? json['score']
+          : int.tryParse(json['score']?.toString() ?? '0') ?? 0,
+      correctCount: json['correctCount'] is int
+          ? json['correctCount']
+          : int.tryParse(json['correctCount']?.toString() ?? '0') ?? 0,
+      totalQuestions: json['totalQuestions'] is int
+          ? json['totalQuestions']
+          : int.tryParse(json['totalQuestions']?.toString() ?? '0') ?? 0,
+      timeSpentSeconds: json['timeSpentSeconds'] is int
+          ? json['timeSpentSeconds']
+          : int.tryParse(json['timeSpentSeconds']?.toString() ?? ''),
+      submittedAt: json['submittedAt'] != null
+          ? DateTime.tryParse(json['submittedAt'].toString())
+          : null,
+    );
+  }
+}
+
 class QuizResultModel {
   final String attemptId;
   final int score;
   final int correctCount;
   final int totalQuestions;
+  final int? timeSpentSeconds;
+  final DateTime? submittedAt;
   final String quizTitle;
   final String summaryText;
+  final List<PracticeQuestionModel> questions;
+  final Map<String, String?> userAnswers;
 
   QuizResultModel({
     required this.attemptId,
     required this.score,
     required this.correctCount,
     required this.totalQuestions,
+    this.timeSpentSeconds,
+    this.submittedAt,
     required this.quizTitle,
     required this.summaryText,
+    this.questions = const [],
+    this.userAnswers = const {},
   });
 
   factory QuizResultModel.fromJson(Map<String, dynamic> json) {
+    final rawAnswers = json['userAnswers'];
+    final parsedAnswers = <String, String?>{};
+    if (rawAnswers is Map) {
+      rawAnswers.forEach((key, value) {
+        parsedAnswers[key.toString()] = value?.toString();
+      });
+    }
+
     return QuizResultModel(
       attemptId: json['attemptId']?.toString() ?? '',
       score: json['score'] is int
@@ -195,8 +250,19 @@ class QuizResultModel {
       totalQuestions: json['totalQuestions'] is int
           ? json['totalQuestions']
           : int.tryParse(json['totalQuestions']?.toString() ?? '0') ?? 0,
+      timeSpentSeconds: json['timeSpentSeconds'] is int
+          ? json['timeSpentSeconds']
+          : int.tryParse(json['timeSpentSeconds']?.toString() ?? ''),
+      submittedAt: json['submittedAt'] != null
+          ? DateTime.tryParse(json['submittedAt'].toString())
+          : null,
       quizTitle: json['quizTitle']?.toString() ?? '',
       summaryText: json['summaryText']?.toString() ?? '',
+      questions: (json['questions'] as List?)
+              ?.map((e) => PracticeQuestionModel.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
+      userAnswers: parsedAnswers,
     );
   }
 }

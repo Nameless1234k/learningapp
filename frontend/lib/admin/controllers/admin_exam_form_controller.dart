@@ -52,7 +52,10 @@ class AdminExamFormController extends ChangeNotifier {
     );
 
     _selectedSubjectId = initialExam?.subjectId;
-    if (_selectedSubjectId == null && subjects.isNotEmpty) {
+    if ((_selectedSubjectId == null ||
+            _selectedSubjectId!.isEmpty ||
+            !subjects.any((s) => s.id == _selectedSubjectId)) &&
+        subjects.isNotEmpty) {
       _selectedSubjectId = subjects.first.id;
     }
 

@@ -9,6 +9,8 @@ import 'package:learningapp/services/subject_service.dart';
 class MockSubjectService extends SubjectService {
   SubjectListModel? subjectsToReturn;
   bool shouldThrow = false;
+  int submitCallCount = 0;
+  Duration submitDelay = Duration.zero;
 
   @override
   Future<SubjectListModel> getSubjects({String? userId}) async {
@@ -36,6 +38,8 @@ class MockPracticeService extends PracticeService {
   PracticePlayQuizModel? quizToReturn;
   QuizResultModel? resultToReturn;
   bool shouldThrow = false;
+  int submitCallCount = 0;
+  Duration submitDelay = Duration.zero;
 
   @override
   Future<PracticeDashboardModel> getDashboard({String? filter}) async {
@@ -116,6 +120,10 @@ class MockPracticeService extends PracticeService {
     required List<Map<String, dynamic>> answers,
     int? timeSpentSeconds,
   }) async {
+    submitCallCount++;
+    if (submitDelay > Duration.zero) {
+      await Future.delayed(submitDelay);
+    }
     if (shouldThrow) throw Exception('Lỗi nộp bài');
     return resultToReturn ??
         QuizResultModel(
@@ -271,6 +279,53 @@ void main() {
       expect(playController.selectedOption, isNull);
       expect(playController.remainingSeconds, 10 * 60);
     });
+
+    test('TC-QPC-06: Đề 0 câu hỏi không khởi động đồng hồ đếm ngược', () async {
+      mockService.quizToReturn = PracticePlayQuizModel(
+        id: 'empty-quiz',
+        title: 'Đề rỗng',
+        subjectName: 'Triết học',
+        totalQuestions: 0,
+        timeLimit: 15,
+        questions: [],
+      );
+
+      await playController.loadQuiz();
+
+      expect(playController.totalQuestions, 0);
+      expect(playController.remainingSeconds, 0);
+      expect(playController.isTimeUp, isFalse);
+    });
+
+    test('TC-QPC-07: Nộp bài lỗi giữ nguyên đáp án, cờ và quizData, chỉ gán submitErrorMessage', () async {
+      await playController.loadQuiz();
+      final opt1 = playController.currentQuestion!.options.first;
+      playController.selectOption(opt1);
+      playController.toggleFlag(playController.currentQuestion!.id);
+
+      mockService.shouldThrow = true;
+      final res = await playController.submitQuiz();
+
+      expect(res, isNull);
+      expect(playController.errorMessage, isNull);
+      expect(playController.submitErrorMessage, contains('Lỗi nộp bài'));
+      expect(playController.quizData, isNotNull);
+      expect(playController.answeredCount, 1);
+      expect(playController.isFlagged('q1'), isTrue);
+    });
+
+    test('TC-QPC-08: Chặn nộp bài 2 lần đồng thời khi đang xử lý submit', () async {
+      await playController.loadQuiz();
+      mockService.submitDelay = const Duration(milliseconds: 50);
+
+      final firstCall = playController.submitQuiz();
+      final secondCall = playController.submitQuiz();
+      final results = await Future.wait([firstCall, secondCall]);
+
+      expect(mockService.submitCallCount, 1);
+      expect(results[0], isNotNull);
+      expect(results[1], isNull);
+    });
   });
 
   group('Practice Models Unit Tests', () {
@@ -324,6 +379,37 @@ void main() {
       expect(dashboard.featuredExam?.id, 'exam-featured');
       expect(dashboard.featuredExam?.title, 'Đề Mới Nhất Đặc Biệt');
       expect(dashboard.exams.length, 1);
+    });
+
+    test('TC-MOD-P03: QuizResultModel parse timeSpentSeconds, questions và userAnswers', () {
+      final json = {
+        'attemptId': 'att-1',
+        'score': 80,
+        'correctCount': 4,
+        'totalQuestions': 5,
+        'timeSpentSeconds': 95,
+        'quizTitle': 'Đề kiểm tra',
+        'summaryText': 'Đúng 4/5 câu · Đề kiểm tra',
+        'userAnswers': {'q1': 'opt-a'},
+        'questions': [
+          {
+            'id': 'q1',
+            'order': 1,
+            'content': 'Nội dung?',
+            'explanation': 'Vì A đúng',
+            'options': [
+              {'id': 'opt-a', 'optionKey': 'A', 'content': 'Đáp án A', 'isCorrect': true},
+            ],
+          }
+        ],
+      };
+
+      final model = QuizResultModel.fromJson(json);
+      expect(model.timeSpentSeconds, 95);
+      expect(model.userAnswers['q1'], 'opt-a');
+      expect(model.questions.length, 1);
+      expect(model.questions.first.explanation, 'Vì A đúng');
+      expect(model.questions.first.options.first.isCorrect, isTrue);
     });
   });
 }

@@ -8,6 +8,7 @@ class MockNotificationService extends NotificationService {
   List<NotificationModel>? mockNotifications;
   Map<String, dynamic>? mockUnreadData;
   bool markReadCalled = false;
+  int getUnreadCallCount = 0;
   Exception? mockException;
 
   @override
@@ -18,6 +19,7 @@ class MockNotificationService extends NotificationService {
 
   @override
   Future<Map<String, dynamic>> getUnreadCount(String userId) async {
+    getUnreadCallCount++;
     if (mockException != null) throw mockException!;
     return mockUnreadData ?? {'unreadCount': 0, 'hasUnread': false};
   }
@@ -189,6 +191,20 @@ void main() {
       controller.stopPolling();
       // Không còn timer gây rò rỉ
       expect(controller.hasUnread, isFalse);
+    });
+
+    test('TC-NOTIF-CTRL-06: Hủy 1 owner không làm tắt polling khi vẫn còn owner khác hoạt động', () async {
+      final ownerA = Object();
+      final ownerB = Object();
+      controller.startPolling(userId: 'user-001', interval: const Duration(milliseconds: 30), owner: ownerA);
+      controller.startPolling(userId: 'user-001', interval: const Duration(milliseconds: 30), owner: ownerB);
+
+      controller.stopPolling(owner: ownerA);
+      final countAfterStopA = mockService.getUnreadCallCount;
+      await Future.delayed(const Duration(milliseconds: 80));
+      expect(mockService.getUnreadCallCount, greaterThan(countAfterStopA));
+
+      controller.stopPolling(owner: ownerB);
     });
   });
 }

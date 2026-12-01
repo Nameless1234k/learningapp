@@ -21,4 +21,6 @@ import java.util.UUID
  * =========================================================================================
  */
 @Repository
-interface DocumentRepository : JpaRepository<Document, UUID>
+interface DocumentRepository : JpaRepository<Document, UUID> {
+    fun countBySubjectId(subjectId: UUID): Long
+}

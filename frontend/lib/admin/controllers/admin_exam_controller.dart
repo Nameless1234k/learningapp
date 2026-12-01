@@ -6,9 +6,23 @@ import '../services/admin_api_service.dart';
 
 class AdminExamController extends ChangeNotifier {
   final AdminApiService _apiService;
+  bool _isDisposed = false;
 
   AdminExamController({AdminApiService? apiService})
       : _apiService = apiService ?? AdminApiService();
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_isDisposed) {
+      super.notifyListeners();
+    }
+  }
 
   List<AdminExamModel> _exams = [];
   List<AdminSubjectModel> _subjects = [];

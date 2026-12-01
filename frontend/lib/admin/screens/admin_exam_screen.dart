@@ -55,7 +55,7 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
         );
       },
     );
-    if (result == true) {
+    if (result == true && mounted) {
       _showToast('Đã thêm đề thi thành công!');
     }
   }
@@ -96,10 +96,11 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
           );
         },
       );
-      if (result == true) {
+      if (result == true && mounted) {
         _showToast('Đã cập nhật đề thi thành công!');
       }
     } catch (e) {
+      if (!mounted) return;
       _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
     }
   }
@@ -121,8 +122,10 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
     if (confirmed == true) {
       try {
         await _controller.deleteSelectedExams(currentKeyword: _searchController.text);
+        if (!mounted) return;
         _showToast('Đã xóa thành công $count đề thi!');
       } catch (e) {
+        if (!mounted) return;
         _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
       }
     }
@@ -275,7 +278,9 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String?>(
-                        value: _controller.selectedSubjectFilter,
+                        value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectFilter)
+                            ? _controller.selectedSubjectFilter
+                            : null,
                         hint: const Text('Môn học: Tất cả', style: TextStyle(fontSize: 14, color: Color(0xFF475569))),
                         icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF475569)),
                         items: [

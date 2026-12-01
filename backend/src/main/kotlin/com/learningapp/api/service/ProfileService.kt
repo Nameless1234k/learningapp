@@ -3,6 +3,9 @@ package com.learningapp.api.service
 import com.learningapp.api.dto.ApiResponse
 import com.learningapp.api.dto.profile.*
 import com.learningapp.api.entity.UserSetting
+import com.learningapp.api.repository.QuizAttemptRepository
+import com.learningapp.api.repository.QuizSetRepository
+import com.learningapp.api.repository.SubjectRepository
 import com.learningapp.api.repository.UserRepository
 import com.learningapp.api.repository.UserSettingRepository
 import com.learningapp.api.util.ValidationUtil
@@ -11,12 +14,16 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Service
 class ProfileService(
     private val userRepository: UserRepository,
     private val userSettingRepository: UserSettingRepository,
-    private val passwordEncoder: PasswordEncoder
+    private val passwordEncoder: PasswordEncoder,
+    private val quizAttemptRepository: QuizAttemptRepository,
+    private val quizSetRepository: QuizSetRepository,
+    private val subjectRepository: SubjectRepository
 ) {
 
     /**
@@ -144,8 +151,8 @@ class ProfileService(
 
     /**
      * Lấy thống kê trắc nghiệm theo môn học:
-     * - Khi chưa làm câu nào (mặc định hiện tại): trả về hasData = false
-     * - Sau này khi kích hoạt phần trắc nghiệm: sẽ tính toán điểm và trả về hasData = true
+     * - Khi chưa làm bài nào: trả về hasData = false
+     * - Khi đã làm bài: tính điểm trung bình các lần làm bài theo từng môn học thật từ DB
      */
     fun getStatistics(userId: UUID): UserStatisticsResponse {
         // Kiểm tra xem user có tồn tại không
@@ -153,13 +160,71 @@ class ProfileService(
             throw IllegalArgumentException("Người dùng không tồn tại!")
         }
 
-        // Mặc định hiện tại theo yêu cầu: chưa làm câu trắc nghiệm nào -> trả về Chưa có thống kê
+        val attempts = quizAttemptRepository.findByUserIdOrderBySubmittedAtDesc(userId)
+            .filter { it.score != null && it.status.equals("SUBMITTED", ignoreCase = true) }
+
+        if (attempts.isEmpty()) {
+            return UserStatisticsResponse(
+                hasData = false,
+                totalQuestions = 0,
+                message = "Chưa có thống kê",
+                description = "Bạn chưa hoàn thành câu hỏi trắc nghiệm nào. Hãy làm bài luyện tập để theo dõi điểm số tại đây nhé!",
+                subjectScores = emptyList()
+            )
+        }
+
+        val quizSetIds = attempts.map { it.quizSetId }.distinct()
+        val quizSetMap = quizSetRepository.findAllById(quizSetIds).associateBy { it.id }
+        val orderedSubjects = subjectRepository.findAllByOrderByDisplayOrderAscCreatedAtAsc()
+        val subjectMap = orderedSubjects.associateBy { it.id }
+
+        // Nhóm các lần làm bài theo subjectId (null -> "Tổng hợp")
+        val groupedBySubject = attempts.groupBy { attempt ->
+            quizSetMap[attempt.quizSetId]?.subjectId
+        }
+
+        val subjectScores = mutableListOf<SubjectScoreDTO>()
+
+        // Ưu tiên sắp xếp theo thứ tự displayOrder của Subject trong DB
+        for (subject in orderedSubjects) {
+            val subAttempts = groupedBySubject[subject.id] ?: continue
+            val avg = subAttempts.mapNotNull { it.score?.toDouble() }.average()
+            val rounded = (avg * 10.0).roundToInt() / 10.0
+            subjectScores.add(
+                SubjectScoreDTO(
+                    subjectCode = subject.code,
+                    subjectName = subject.name,
+                    score = rounded
+                )
+            )
+        }
+
+        // Bổ sung các đề không gắn môn học (nếu có) hoặc môn không nằm trong danh sách trên
+        for ((subId, subAttempts) in groupedBySubject) {
+            if (subId != null && subjectMap.containsKey(subId)) continue
+            val avg = subAttempts.mapNotNull { it.score?.toDouble() }.average()
+            val rounded = (avg * 10.0).roundToInt() / 10.0
+            subjectScores.add(
+                SubjectScoreDTO(
+                    subjectCode = "TH",
+                    subjectName = "Tổng hợp",
+                    score = rounded
+                )
+            )
+        }
+
+        // Tính tổng số câu hỏi theo từng bộ đề duy nhất đã làm và nộp bài (không cộng dồn khi làm lại cùng 1 đề)
+        val totalQuestions = attempts.distinctBy { it.quizSetId }.sumOf { attempt ->
+            val fromQuizSet = quizSetMap[attempt.quizSetId]?.totalQuestions ?: 0
+            if (fromQuizSet > 0) fromQuizSet else attempt.totalQuestions
+        }
+
         return UserStatisticsResponse(
-            hasData = false,
-            totalQuestions = 0,
-            message = "Chưa có thống kê",
-            description = "Bạn chưa hoàn thành câu hỏi trắc nghiệm nào. Hãy làm bài luyện tập để theo dõi điểm số tại đây nhé!",
-            subjectScores = emptyList()
+            hasData = true,
+            totalQuestions = totalQuestions,
+            message = "Thống kê điểm trắc nghiệm",
+            description = "Điểm trung bình theo từng môn học",
+            subjectScores = subjectScores
         )
     }
 }

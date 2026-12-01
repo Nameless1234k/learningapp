@@ -56,8 +56,10 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     if (confirmed == true) {
       try {
         await _controller.lockSelectedUsers(currentKeyword: _searchController.text);
+        if (!mounted) return;
         _showToast('Đã tạm khóa các tài khoản đã chọn!');
       } catch (e) {
+        if (!mounted) return;
         _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
       }
     }
@@ -80,8 +82,10 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     if (confirmed == true) {
       try {
         await _controller.activateSelectedUsers(currentKeyword: _searchController.text);
+        if (!mounted) return;
         _showToast('Đã kích hoạt các tài khoản đã chọn!');
       } catch (e) {
+        if (!mounted) return;
         _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
       }
     }
@@ -103,8 +107,10 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     if (confirmed == true) {
       try {
         await _controller.deleteSelectedUsers(currentKeyword: _searchController.text);
+        if (!mounted) return;
         _showToast('Đã xóa thành công $validCount tài khoản!');
       } catch (e) {
+        if (!mounted) return;
         _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
       }
     }
@@ -126,6 +132,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
           title: title,
           body: body,
         );
+        if (!mounted) return;
         _showToast('Đã gửi thông báo thành công đến $count tài khoản!');
       },
     );

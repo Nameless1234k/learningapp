@@ -3,8 +3,10 @@ package com.learningapp.api.service
 import com.learningapp.api.dto.ApiResponse
 import com.learningapp.api.dto.admin.AdminSubjectRequest
 import com.learningapp.api.entity.Subject
+import com.learningapp.api.repository.DocumentRepository
 import com.learningapp.api.repository.LessonRepository
 import com.learningapp.api.repository.QuestionRepository
+import com.learningapp.api.repository.QuizSetRepository
 import com.learningapp.api.repository.SubjectRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -14,7 +16,9 @@ import java.util.UUID
 class AdminSubjectService(
     private val subjectRepository: SubjectRepository,
     private val lessonRepository: LessonRepository,
-    private val questionRepository: QuestionRepository
+    private val questionRepository: QuestionRepository,
+    private val quizSetRepository: QuizSetRepository,
+    private val documentRepository: DocumentRepository
 ) {
     /**
      * Lấy danh sách môn học kèm tìm kiếm
@@ -99,6 +103,16 @@ class AdminSubjectService(
         val questionCount = questionRepository.countBySubjectId(id)
         if (questionCount > 0) {
             throw IllegalArgumentException("Không thể xóa môn học này vì hiện có $questionCount câu hỏi trắc nghiệm đang thuộc về môn!")
+        }
+
+        val quizSetCount = quizSetRepository.countBySubjectId(id)
+        if (quizSetCount > 0) {
+            throw IllegalArgumentException("Không thể xóa môn học này vì hiện có $quizSetCount đề thi đang thuộc về môn!")
+        }
+
+        val docCount = documentRepository.countBySubjectId(id)
+        if (docCount > 0) {
+            throw IllegalArgumentException("Không thể xóa môn học này vì hiện có $docCount tài liệu đang thuộc về môn!")
         }
 
         subjectRepository.deleteById(id)

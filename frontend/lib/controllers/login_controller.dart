@@ -10,7 +10,9 @@ import '../utils/app_validator.dart';
 // Hoàn toàn không dính dáng đến UI (không BuildContext, không báo lỗi SnackBar, không chuyển trang).
 
 class LoginController {
-  final AuthService _authService = AuthService();
+  final AuthService _authService;
+
+  LoginController({AuthService? authService}) : _authService = authService ?? AuthService();
 
   // Hàm trả về String nếu gặp lỗi. Trả về null nếu thành công.
   Future<String?> login({required String email, required String password}) async {

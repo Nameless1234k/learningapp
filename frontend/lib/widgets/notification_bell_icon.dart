@@ -49,7 +49,7 @@ class _NotificationBellIconState extends State<NotificationBellIcon> with Widget
 
     // 2. Tự động kiểm tra định kỳ để phát hiện ngay khi thêm dữ liệu từ Database
     if (widget.enablePolling) {
-      _controller.startPolling(userId: widget.userId, interval: const Duration(seconds: 30));
+      _controller.startPolling(userId: widget.userId, interval: const Duration(seconds: 30), owner: this);
     }
   }
 
@@ -59,9 +59,9 @@ class _NotificationBellIconState extends State<NotificationBellIcon> with Widget
       if (state == AppLifecycleState.resumed) {
         // Khi người dùng chuyển từ ứng dụng khác quay lại màn hình app -> Kiểm tra ngay tức thì
         _controller.checkUnread(userId: widget.userId);
-        _controller.startPolling(userId: widget.userId, interval: const Duration(seconds: 30));
+        _controller.startPolling(userId: widget.userId, interval: const Duration(seconds: 30), owner: this);
       } else if (state == AppLifecycleState.paused) {
-        _controller.stopPolling();
+        _controller.stopPolling(owner: this);
       }
     }
   }
@@ -70,7 +70,7 @@ class _NotificationBellIconState extends State<NotificationBellIcon> with Widget
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (widget.enablePolling) {
-      _controller.stopPolling();
+      _controller.stopPolling(owner: this);
     }
     super.dispose();
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/quiz_play_controller.dart';
 import '../models/practice_model.dart';
+import '../services/practice_service.dart';
 import 'quiz_result_screen.dart';
 
 // =========================================================================================
@@ -15,10 +16,12 @@ import 'quiz_result_screen.dart';
 
 class QuizPlayScreen extends StatefulWidget {
   final String quizSetId;
+  final PracticeService? practiceService;
 
   const QuizPlayScreen({
     super.key,
     required this.quizSetId,
+    this.practiceService,
   });
 
   @override
@@ -28,11 +31,16 @@ class QuizPlayScreen extends StatefulWidget {
 class _QuizPlayScreenState extends State<QuizPlayScreen> {
   late final QuizPlayController _controller;
   bool _isAutoSubmitting = false;
+  bool _isConfirmDialogOpen = false;
+  bool _isNavigatingToResult = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = QuizPlayController(quizSetId: widget.quizSetId);
+    _controller = QuizPlayController(
+      quizSetId: widget.quizSetId,
+      service: widget.practiceService,
+    );
     _controller.onTimeUp = _handleTimeUp;
     _controller.loadQuiz();
   }
@@ -43,10 +51,69 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
     super.dispose();
   }
 
+  /// Thực hiện nộp bài, giữ nguyên màn hình và báo lỗi nếu mất kết nối
+  Future<void> _submitAndNavigate() async {
+    if (_controller.isSubmitting || _isNavigatingToResult) return;
+    final res = await _controller.submitQuiz();
+    if (!mounted) return;
+    if (res == null) {
+      final msg = _controller.submitErrorMessage ?? 'Nộp bài thất bại! Vui lòng kiểm tra kết nối mạng và thử lại.';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    msg,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      return;
+    }
+
+    final reviewQuestions = res.questions.isNotEmpty ? res.questions : _controller.questions;
+    final reviewAnswers = res.userAnswers.isNotEmpty ? res.userAnswers : _controller.userAnswers;
+
+    _isNavigatingToResult = true;
+    final action = await Navigator.of(context).push<String?>(
+      MaterialPageRoute(
+        builder: (_) => QuizResultScreen(
+          result: res,
+          quizSetId: widget.quizSetId,
+          questions: reviewQuestions,
+          userAnswers: reviewAnswers,
+          practiceService: widget.practiceService,
+        ),
+      ),
+    );
+    _isNavigatingToResult = false;
+    if (!mounted) return;
+    if (action == 'retake') {
+      _isAutoSubmitting = false;
+      _controller.restart();
+    } else {
+      Navigator.of(context).pop(true);
+    }
+  }
+
   /// Tự động nộp bài khi bộ đếm ngược về 00:00 (Hết giờ)
   Future<void> _handleTimeUp() async {
     if (_isAutoSubmitting || !mounted) return;
     _isAutoSubmitting = true;
+
+    if (_isConfirmDialogOpen) {
+      Navigator.of(context).pop(false);
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -67,29 +134,23 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
       ),
     );
 
-    final res = await _controller.submitQuiz();
-    if (!mounted) return;
-    if (res != null) {
-      final refreshed = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => QuizResultScreen(
-            result: res,
-            quizSetId: widget.quizSetId,
-            questions: _controller.questions,
-            userAnswers: _controller.userAnswers,
-          ),
-        ),
-      );
-      if (mounted) {
-        Navigator.of(context).pop(refreshed ?? true);
-      }
+    try {
+      await _submitAndNavigate();
+    } finally {
+      _isAutoSubmitting = false;
     }
   }
 
   /// Hộp thoại xác nhận khi người dùng bấm nộp bài
   Future<void> _confirmSubmit() async {
+    if (_controller.isTimeUp) {
+      await _submitAndNavigate();
+      return;
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final unanswered = _controller.totalQuestions - _controller.answeredCount;
+    _isConfirmDialogOpen = true;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -127,30 +188,18 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
         ],
       ),
     );
+    _isConfirmDialogOpen = false;
 
     if (confirmed == true && mounted) {
-      final res = await _controller.submitQuiz();
-      if (!mounted) return;
-      if (res != null) {
-        final refreshed = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => QuizResultScreen(
-              result: res,
-              quizSetId: widget.quizSetId,
-              questions: _controller.questions,
-              userAnswers: _controller.userAnswers,
-            ),
-          ),
-        );
-        if (mounted) {
-          Navigator.of(context).pop(refreshed ?? true);
-        }
-      }
+      await _submitAndNavigate();
     }
   }
 
   /// Hộp thoại xác nhận khi người dùng bấm nút [✕] để thoát
   Future<bool> _onWillPop() async {
+    if (_controller.questions.isEmpty || _controller.errorMessage != null) {
+      return true;
+    }
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final result = await showDialog<bool>(
       context: context,
@@ -213,12 +262,14 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
             animation: _controller,
             builder: (context, _) {
               if (_controller.isLoading) {
-                return const Center(
-                  child: CircularProgressIndicator(color: Color(0xFF15193B)),
+                return Center(
+                  child: CircularProgressIndicator(
+                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                  ),
                 );
               }
 
-              if (_controller.errorMessage != null) {
+              if (_controller.errorMessage != null && _controller.quizData == null) {
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -233,13 +284,23 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 20),
-                        ElevatedButton(
-                          onPressed: () => _controller.loadQuiz(),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF15193B),
-                            foregroundColor: Colors.white,
-                          ),
-                          child: const Text('Thử lại'),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: const Text('Quay lại'),
+                            ),
+                            const SizedBox(width: 12),
+                            ElevatedButton(
+                              onPressed: () => _controller.loadQuiz(),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF15193B),
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text('Thử lại'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -249,8 +310,36 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
 
               final question = _controller.currentQuestion;
               if (question == null) {
-                return const Center(
-                  child: Text('Đề thi này hiện chưa có câu hỏi nào.'),
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.quiz_outlined,
+                          size: 54,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Đề thi này hiện chưa có câu hỏi nào.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton.icon(
+                          onPressed: () => Navigator.of(context).pop(),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF15193B),
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                          label: const Text('Quay lại'),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               }
 
@@ -299,7 +388,9 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                                   value: _controller.progress,
                                   minHeight: 6,
                                   backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF15193B)),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                                  ),
                                 ),
                               ),
                             ),
@@ -495,14 +586,12 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                         ),
                         const SizedBox(width: 12),
 
-                        // Nút Nộp bài ở giữa
+                        // Nút Nộp bài ở giữa (vẫn cho phép bấm lại nếu vừa hết giờ nhưng nộp lỗi mạng)
                         Expanded(
                           child: SizedBox(
                             height: 48,
                             child: ElevatedButton(
-                              onPressed: !_controller.isTimeUp && !_controller.isSubmitting
-                                  ? _confirmSubmit
-                                  : null,
+                              onPressed: !_controller.isSubmitting ? _confirmSubmit : null,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: isDark ? const Color(0xFF2563EB) : const Color(0xFF15193B),
                                 foregroundColor: Colors.white,

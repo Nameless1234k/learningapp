@@ -215,19 +215,24 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           // Nhập Mật khẩu
                           TextFormField(
                             controller: _passwordController,
+                            autofillHints: null,
                             obscureText: _obscurePassword,
+                            enableSuggestions: false,
+                            autocorrect: false,
                             decoration: InputDecoration(
                               labelText: 'Mật khẩu *',
                               hintText: 'Nhập mật khẩu...',
                               prefixIcon: const Icon(Icons.lock_outline, color: primaryColor),
-                              suffixIcon: IconButton(
-                                icon: Icon(
-                                  _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                                  color: Colors.grey,
+                              suffixIcon: ExcludeFocus(
+                                child: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                                    color: Colors.grey,
+                                  ),
+                                  onPressed: () {
+                                    setState(() => _obscurePassword = !_obscurePassword);
+                                  },
                                 ),
-                                onPressed: () {
-                                  setState(() => _obscurePassword = !_obscurePassword);
-                                },
                               ),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               enabledBorder: OutlineInputBorder(

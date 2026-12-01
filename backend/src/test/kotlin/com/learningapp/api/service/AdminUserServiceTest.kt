@@ -1,7 +1,14 @@
 package com.learningapp.api.service
 
+import com.learningapp.api.entity.QuizAttempt
 import com.learningapp.api.entity.User
+import com.learningapp.api.repository.NotificationRepository
+import com.learningapp.api.repository.PasswordResetOtpRepository
+import com.learningapp.api.repository.QuizAnswerRepository
+import com.learningapp.api.repository.QuizAttemptRepository
+import com.learningapp.api.repository.UserLessonProgressRepository
 import com.learningapp.api.repository.UserRepository
+import com.learningapp.api.repository.UserSettingRepository
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -18,6 +25,24 @@ class AdminUserServiceTest {
 
     @Mock
     private lateinit var userRepository: UserRepository
+
+    @Mock
+    private lateinit var quizAttemptRepository: QuizAttemptRepository
+
+    @Mock
+    private lateinit var quizAnswerRepository: QuizAnswerRepository
+
+    @Mock
+    private lateinit var userLessonProgressRepository: UserLessonProgressRepository
+
+    @Mock
+    private lateinit var notificationRepository: NotificationRepository
+
+    @Mock
+    private lateinit var userSettingRepository: UserSettingRepository
+
+    @Mock
+    private lateinit var passwordResetOtpRepository: PasswordResetOtpRepository
 
     @InjectMocks
     private lateinit var adminUserService: AdminUserService
@@ -141,5 +166,29 @@ class AdminUserServiceTest {
             adminUserService.deleteUser(adminId)
         }
         assertEquals("Không thể xóa tài khoản Quản trị viên (ADMIN)!", ex.message)
+    }
+
+    @Test
+    @DisplayName("TC-ADMIN-USER-06: deleteUser dọn dữ liệu bảng con trước khi xóa tài khoản")
+    fun testDeleteUser_CleansUpRelatedRecords() {
+        val userId = UUID.randomUUID()
+        val attemptId = UUID.randomUUID()
+        val user = User(id = userId, lastName = "Le", firstName = "A", email = "a@gmail.com", passwordHash = "h", role = "USER")
+
+        `when`(userRepository.findById(userId)).thenReturn(Optional.of(user))
+        `when`(quizAttemptRepository.findByUserIdIn(listOf(userId))).thenReturn(
+            listOf(QuizAttempt(id = attemptId, userId = userId, quizSetId = UUID.randomUUID()))
+        )
+
+        val response = adminUserService.deleteUser(userId)
+
+        assertTrue(response.success)
+        verify(quizAnswerRepository).deleteByAttemptIdIn(listOf(attemptId))
+        verify(quizAttemptRepository).deleteByUserIdIn(listOf(userId))
+        verify(userLessonProgressRepository).deleteByUserIdIn(listOf(userId))
+        verify(notificationRepository).deleteByUserIdIn(listOf(userId))
+        verify(userSettingRepository).deleteByUserIdIn(listOf(userId))
+        verify(passwordResetOtpRepository).deleteByUserIdIn(listOf(userId))
+        verify(userRepository).deleteById(userId)
     }
 }

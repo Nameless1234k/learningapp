@@ -47,4 +47,8 @@ interface NotificationRepository : JpaRepository<Notification, UUID> {
         nativeQuery = true
     )
     fun findCheckConstraintDefinition(): String?
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM Notification n WHERE n.userId IN :userIds")
+    fun deleteByUserIdIn(@Param("userIds") userIds: Collection<UUID>)
 }

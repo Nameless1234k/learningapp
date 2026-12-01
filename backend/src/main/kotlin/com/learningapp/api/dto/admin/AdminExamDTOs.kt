@@ -32,7 +32,7 @@ data class QuestionDTO(
 data class AdminExamDetailResponse(
     val id: UUID,
     val title: String,
-    val subjectId: UUID,
+    val subjectId: UUID?,
     val subjectName: String,
     val timeLimit: Int,
     val totalQuestions: Int,

@@ -50,6 +50,12 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
     _controller.loadDashboard();
   }
 
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   /// Hàm làm mới ngầm được gọi tự động khi học viên từ Tab Tài liệu chuyển về Trang chủ
   void refreshDashboard() {
     if (mounted) {

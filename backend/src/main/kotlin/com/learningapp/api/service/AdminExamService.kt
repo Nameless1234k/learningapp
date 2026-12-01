@@ -63,8 +63,12 @@ class AdminExamService(
         val setQuestions = quizSetQuestionRepository.findByQuizSetIdOrderByQuestionOrderAsc(id)
         val questionIds = setQuestions.map { it.questionId }
 
-        val questionsMap = questionRepository.findAllById(questionIds).associateBy { it.id }
-        val options = questionOptionRepository.findByQuestionIdIn(questionIds)
+        val questionsMap = if (questionIds.isNotEmpty()) {
+            questionRepository.findAllById(questionIds).associateBy { it.id }
+        } else emptyMap()
+        val options = if (questionIds.isNotEmpty()) {
+            questionOptionRepository.findByQuestionIdIn(questionIds)
+        } else emptyList()
         val optionsByQuestionId = options.groupBy { it.questionId }
 
         // Lấy tiêu đề bài học chỉ cho các câu hỏi trong đề này
@@ -96,7 +100,7 @@ class AdminExamService(
         return AdminExamDetailResponse(
             id = quizSet.id ?: id,
             title = quizSet.title,
-            subjectId = quizSet.subjectId ?: UUID.randomUUID(),
+            subjectId = quizSet.subjectId,
             subjectName = subjectName,
             timeLimit = quizSet.timeLimit,
             totalQuestions = quizSet.totalQuestions,
@@ -181,8 +185,16 @@ class AdminExamService(
                 val savedQ = questionRepository.saveAndFlush(existingQuestion)
                 questionId = savedQ.id!!
 
-                // Cập nhật các đáp án A, B, C, D của câu hỏi này
-                val existingOptions = questionOptionRepository.findByQuestionIdOrderByOptionKeyAsc(questionId)
+                // Cập nhật các đáp án của câu hỏi này (xóa đáp án bị gỡ khỏi form)
+                val existingOptionsList = questionOptionRepository.findByQuestionIdOrderByOptionKeyAsc(questionId)
+                val incomingKeys = qDto.options.map { it.optionKey.trim().uppercase() }.toSet()
+                val optionsToDelete = existingOptionsList.filter { it.optionKey.uppercase() !in incomingKeys }
+                if (optionsToDelete.isNotEmpty()) {
+                    questionOptionRepository.deleteAll(optionsToDelete)
+                    questionOptionRepository.flush()
+                }
+                val existingOptions = existingOptionsList
+                    .filter { it.optionKey.uppercase() in incomingKeys }
                     .associateBy { it.optionKey.uppercase() }
 
                 val optionsToSave = mutableListOf<QuestionOption>()

@@ -4,7 +4,7 @@ import com.learningapp.api.constant.ApiEndpoints
 import com.learningapp.api.dto.ApiResponse
 import com.learningapp.api.dto.practice.PracticeDashboardResponse
 import com.learningapp.api.dto.practice.PracticePlayQuizResponse
-import com.learningapp.api.dto.practice.QuizResultResponse
+import com.learningapp.api.dto.practice.QuizAttemptSummaryDTO
 import com.learningapp.api.dto.practice.SubmitQuizRequest
 import com.learningapp.api.service.PracticeService
 import org.springframework.http.ResponseEntity
@@ -57,6 +57,42 @@ class PracticeController(
         } catch (e: Exception) {
             ResponseEntity.badRequest().body(
                 ApiResponse(success = false, message = e.message ?: "Nộp bài thi thất bại!")
+            )
+        }
+    }
+
+    /**
+     * Lấy danh sách các lần làm bài của người dùng đối với một bộ đề
+     */
+    @GetMapping(ApiEndpoints.Practice.ATTEMPTS)
+    fun getExamAttempts(
+        @PathVariable id: UUID,
+        @RequestParam userId: UUID
+    ): ResponseEntity<*> {
+        return try {
+            val attempts: List<QuizAttemptSummaryDTO> = practiceService.getExamAttempts(id, userId)
+            ResponseEntity.ok(attempts)
+        } catch (e: Exception) {
+            ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = e.message ?: "Không thể tải lịch sử làm bài!")
+            )
+        }
+    }
+
+    /**
+     * Lấy chi tiết kết quả và lời giải cho một lần làm bài đã lưu
+     */
+    @GetMapping(ApiEndpoints.Practice.ATTEMPT_REVIEW)
+    fun getAttemptReview(
+        @PathVariable attemptId: UUID,
+        @RequestParam userId: UUID
+    ): ResponseEntity<*> {
+        return try {
+            val review = practiceService.getAttemptReview(attemptId, userId)
+            ResponseEntity.ok(review)
+        } catch (e: Exception) {
+            ResponseEntity.badRequest().body(
+                ApiResponse(success = false, message = e.message ?: "Không thể tải lời giải bài thi!")
             )
         }
     }

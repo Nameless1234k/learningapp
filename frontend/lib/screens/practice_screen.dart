@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import '../controllers/practice_controller.dart';
 import '../models/practice_model.dart';
+import '../services/practice_service.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/notification_bell_icon.dart';
 import '../widgets/practice_exam_card.dart';
 import '../widgets/practice_featured_banner.dart';
 import '../widgets/practice_filter_chips.dart';
 import 'quiz_play_screen.dart';
+import 'quiz_result_screen.dart';
 
 // =========================================================================================
 // [TÊN FILE: practice_screen.dart]
@@ -19,7 +21,14 @@ import 'quiz_play_screen.dart';
 // =========================================================================================
 
 class PracticeScreen extends StatefulWidget {
-  const PracticeScreen({super.key});
+  final VoidCallback? onQuizCompleted;
+  final PracticeService? practiceService;
+
+  const PracticeScreen({
+    super.key,
+    this.onQuizCompleted,
+    this.practiceService,
+  });
 
   @override
   State<PracticeScreen> createState() => _PracticeScreenState();
@@ -27,7 +36,9 @@ class PracticeScreen extends StatefulWidget {
 
 class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAliveClientMixin {
   late final PracticeController _controller;
+  late final PracticeService _practiceService;
   final TextEditingController _searchController = TextEditingController();
+  String? _loadingSolutionExamId;
 
   @override
   bool get wantKeepAlive => true;
@@ -35,7 +46,8 @@ class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAlive
   @override
   void initState() {
     super.initState();
-    _controller = PracticeController();
+    _practiceService = widget.practiceService ?? PracticeService();
+    _controller = PracticeController(service: _practiceService);
     _controller.loadDashboard();
   }
 
@@ -107,8 +119,10 @@ class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAlive
                         physics: AppRefreshIndicator.alwaysScrollPhysics,
                         child: SizedBox(
                           height: 400,
-                          child: const Center(
-                            child: CircularProgressIndicator(color: Color(0xFF15193B)),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                            ),
                           ),
                         ),
                       );
@@ -160,7 +174,7 @@ class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAlive
                           if (featured != null && _controller.searchKeyword.isEmpty && _controller.selectedSubjectId == null) ...[
                             PracticeFeaturedBanner(
                               exam: featured,
-                              onStart: () => _openQuiz(context, featured.id),
+                              onStart: () => _openQuiz(featured.id),
                             ),
                             const SizedBox(height: 20),
                           ],
@@ -208,7 +222,9 @@ class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAlive
                                   ),
                                   child: DropdownButtonHideUnderline(
                                     child: DropdownButton<String?>(
-                                      value: _controller.selectedSubjectId,
+                                      value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectId)
+                                          ? _controller.selectedSubjectId
+                                          : null,
                                       isExpanded: true,
                                       icon: const Icon(Icons.keyboard_arrow_down_rounded),
                                       dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -330,7 +346,9 @@ class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAlive
                           ] else ...[
                             ...exams.map((exam) => PracticeExamCard(
                               exam: exam,
-                              onTap: () => _openQuiz(context, exam.id),
+                              onTap: () => _openQuiz(exam.id),
+                              onViewSolution: () => _openSolution(exam),
+                              isLoadingSolution: _loadingSolutionExamId == exam.id,
                             )),
                           ],
                           const SizedBox(height: 24),
@@ -348,15 +366,74 @@ class _PracticeScreenState extends State<PracticeScreen> with AutomaticKeepAlive
   }
 
   /// Mở màn hình làm bài thi trắc nghiệm
-  Future<void> _openQuiz(BuildContext context, String quizSetId) async {
-    await Navigator.of(context).push<bool>(
+  Future<void> _openQuiz(String quizSetId) async {
+    final submitted = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => QuizPlayScreen(quizSetId: quizSetId),
+        builder: (_) => QuizPlayScreen(
+          quizSetId: quizSetId,
+          practiceService: _practiceService,
+        ),
       ),
     );
     // Khi quay về trang Luyện tập: cập nhật giao diện ngay lập tức để hiển thị điểm cao nhất mới
     if (mounted) {
       _controller.refresh();
+      if (submitted == true) {
+        widget.onQuizCompleted?.call();
+      }
+    }
+  }
+
+  /// Mở trực tiếp phần lời giải của lần làm gần nhất cho đề đã hoàn thành
+  Future<void> _openSolution(PracticeExamModel exam) async {
+    if (_loadingSolutionExamId != null) return;
+    setState(() => _loadingSolutionExamId = exam.id);
+
+    try {
+      final attempts = await _practiceService.getExamAttempts(exam.id);
+      if (!mounted) return;
+
+      if (attempts.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Chưa tìm thấy dữ liệu bài làm để xem lời giải.'),
+          ),
+        );
+        return;
+      }
+
+      final latestReview = await _practiceService.getAttemptReview(attempts.first.attemptId);
+      if (!mounted) return;
+
+      final action = await Navigator.of(context).push<String?>(
+        MaterialPageRoute(
+          builder: (_) => QuizResultScreen(
+            result: latestReview,
+            quizSetId: exam.id,
+            questions: latestReview.questions,
+            userAnswers: latestReview.userAnswers,
+            initialReviewMode: true,
+            attempts: attempts,
+            practiceService: _practiceService,
+          ),
+        ),
+      );
+
+      if (mounted && action == 'retake') {
+        await _openQuiz(exam.id);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loadingSolutionExamId = null);
+      }
     }
   }
 }

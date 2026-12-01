@@ -33,6 +33,7 @@ class SystemEdgeCasesTest {
     @Mock private lateinit var quizAnswerRepository: QuizAnswerRepository
     @Mock private lateinit var subjectRepository: SubjectRepository
     @Mock private lateinit var lessonRepository: LessonRepository
+    @Mock private lateinit var documentRepository: DocumentRepository
 
     @InjectMocks private lateinit var adminExamService: AdminExamService
     @InjectMocks private lateinit var adminSubjectService: AdminSubjectService

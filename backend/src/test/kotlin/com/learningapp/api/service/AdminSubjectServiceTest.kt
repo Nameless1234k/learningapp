@@ -2,8 +2,10 @@ package com.learningapp.api.service
 
 import com.learningapp.api.dto.admin.AdminSubjectRequest
 import com.learningapp.api.entity.Subject
+import com.learningapp.api.repository.DocumentRepository
 import com.learningapp.api.repository.LessonRepository
 import com.learningapp.api.repository.QuestionRepository
+import com.learningapp.api.repository.QuizSetRepository
 import com.learningapp.api.repository.SubjectRepository
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -28,6 +30,12 @@ class AdminSubjectServiceTest {
 
     @Mock
     private lateinit var questionRepository: QuestionRepository
+
+    @Mock
+    private lateinit var quizSetRepository: QuizSetRepository
+
+    @Mock
+    private lateinit var documentRepository: DocumentRepository
 
     @InjectMocks
     private lateinit var adminSubjectService: AdminSubjectService
@@ -83,5 +91,20 @@ class AdminSubjectServiceTest {
         // sub3 trước đó là 3, sau khi reindex phải được cập nhật thành 2
         assertEquals(2, sub3.displayOrder)
         verify(subjectRepository).save(sub3)
+    }
+
+    @Test
+    @DisplayName("TC-SUB-03 - Không cho xóa môn học nếu vẫn còn đề thi hoặc tài liệu tham chiếu")
+    fun testDeleteSubject_BlockedByQuizSetsOrDocuments() {
+        val subjectId = UUID.randomUUID()
+        `when`(subjectRepository.existsById(subjectId)).thenReturn(true)
+        `when`(lessonRepository.countBySubjectId(subjectId)).thenReturn(0L)
+        `when`(questionRepository.countBySubjectId(subjectId)).thenReturn(0L)
+        `when`(quizSetRepository.countBySubjectId(subjectId)).thenReturn(2L)
+
+        val ex = assertThrows(IllegalArgumentException::class.java) {
+            adminSubjectService.deleteSubject(subjectId)
+        }
+        assertTrue(ex.message!!.contains("2 đề thi"))
     }
 }

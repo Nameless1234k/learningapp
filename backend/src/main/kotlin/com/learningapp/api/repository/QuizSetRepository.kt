@@ -10,6 +10,7 @@ import java.util.UUID
 @Repository
 interface QuizSetRepository : JpaRepository<QuizSet, UUID> {
     fun findBySubjectIdOrderByCreatedAtDesc(subjectId: UUID): List<QuizSet>
+    fun countBySubjectId(subjectId: UUID): Long
 
     @Query("""
         SELECT DISTINCT qs FROM QuizSet qs 

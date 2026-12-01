@@ -156,7 +156,44 @@ class AdminLessonServiceTest {
         assertNotNull(result)
         assertEquals(7, result.lessonNo)
         assertEquals(7, lessonA.lessonNo)
-        // Lesson B phải được hoán đổi sang số cũ của Lesson A (là 10)
+        // Lesson B phải được hoán đổi sang số cũ của Lesson A (là 10) và đồng bộ tiêu đề
         assertEquals(10, lessonB.lessonNo)
+        assertEquals("Bài 10: Xã hội", lessonB.title)
+    }
+
+    @Test
+    @DisplayName("TC06 - Chuyển môn học trong updateLesson báo lỗi nếu môn mới đã trùng lessonNo")
+    fun testUpdateLesson_MoveSubjectWithConflictingNo_ThrowsException() {
+        val otherSubjectId = UUID.randomUUID()
+        val lessonAId = UUID.randomUUID()
+        val lessonA = Lesson(
+            id = lessonAId,
+            subjectId = sampleSubject.id!!,
+            documentId = null,
+            lessonNo = 2,
+            title = "Bài 2: Môn cũ"
+        )
+        val existingInTarget = Lesson(
+            id = UUID.randomUUID(),
+            subjectId = otherSubjectId,
+            documentId = null,
+            lessonNo = 1,
+            title = "Bài 1: Môn mới"
+        )
+
+        `when`(lessonRepository.findById(lessonAId)).thenReturn(Optional.of(lessonA))
+        `when`(subjectRepository.existsById(otherSubjectId)).thenReturn(true)
+        `when`(lessonRepository.findBySubjectIdAndLessonNo(otherSubjectId, 1)).thenReturn(existingInTarget)
+
+        val ex = assertThrows(IllegalArgumentException::class.java) {
+            adminLessonService.updateLesson(
+                id = lessonAId,
+                title = null,
+                subjectId = otherSubjectId,
+                lessonNo = 1,
+                file = null
+            )
+        }
+        assertTrue(ex.message!!.contains("Môn học mới đã có bài số 1"))
     }
 }

@@ -28,13 +28,16 @@ class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() => ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin {
+class ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin {
   final _profileController = ProfileController();
   UserStatisticsModel? _stats;
   bool _isLoadingStats = true;
+
+  /// Làm mới dữ liệu thống kê điểm số (được gọi khi quay lại Tab Cá nhân hoặc sau khi làm bài)
+  Future<void> refreshStatistics() => _loadStatistics();
 
   @override
   bool get wantKeepAlive => true;

@@ -88,7 +88,55 @@ class PracticeService(
     }
 
     /**
-     * Lấy danh sách câu hỏi và các lựa chọn để học viên bắt đầu làm bài (Screen 18, 19, 20)
+     * Xây dựng danh sách câu hỏi cho bộ đề.
+     * @param includeSolution false khi đang làm bài (/play) để tránh lộ đáp án & giải thích;
+     *                        true khi nộp bài (/submit) hoặc xem lại (/review).
+     */
+    private fun buildPracticeQuestions(quizSetId: UUID, includeSolution: Boolean): List<PracticeQuestionDTO> {
+        val setQuestions = quizSetQuestionRepository.findByQuizSetIdOrderByQuestionOrderAsc(quizSetId)
+        val questionIds = setQuestions.map { it.questionId }
+        if (questionIds.isEmpty()) return emptyList()
+
+        val questionsMap = questionRepository.findAllById(questionIds).associateBy { it.id }
+        val optionsMap = questionOptionRepository.findByQuestionIdIn(questionIds).groupBy { it.questionId }
+
+        val lessonsMap = if (includeSolution) {
+            val lessonIds = questionsMap.values.mapNotNull { it.lessonId }.distinct()
+            if (lessonIds.isNotEmpty()) {
+                lessonRepository.findAllById(lessonIds).associateBy { it.id }
+            } else {
+                emptyMap()
+            }
+        } else {
+            emptyMap()
+        }
+
+        return setQuestions.map { sq ->
+            val q = questionsMap[sq.questionId]
+            val lesson = if (includeSolution) q?.lessonId?.let { lessonsMap[it] } else null
+            val options = optionsMap[sq.questionId]?.sortedBy { it.optionKey } ?: emptyList()
+
+            PracticeQuestionDTO(
+                id = sq.questionId,
+                order = sq.questionOrder,
+                content = q?.content ?: "",
+                lessonId = if (includeSolution) q?.lessonId else null,
+                lessonTitle = if (includeSolution) lesson?.title else null,
+                explanation = if (includeSolution) q?.explanation else null,
+                options = options.map { opt ->
+                    PracticeOptionDTO(
+                        id = opt.id ?: UUID.randomUUID(),
+                        optionKey = opt.optionKey,
+                        content = opt.content,
+                        isCorrect = if (includeSolution) opt.isCorrect else false
+                    )
+                }
+            )
+        }
+    }
+
+    /**
+     * Lấy danh sách câu hỏi và các lựa chọn để học viên bắt đầu làm bài (ẩn đáp án & giải thích)
      */
     fun getQuizPlay(quizSetId: UUID): PracticePlayQuizResponse {
         val quizSet = quizSetRepository.findById(quizSetId).orElseThrow {
@@ -96,41 +144,7 @@ class PracticeService(
         }
 
         val subjectName = quizSet.subjectId?.let { subjectRepository.findById(it).orElse(null)?.name } ?: "Tổng hợp"
-        val setQuestions = quizSetQuestionRepository.findByQuizSetIdOrderByQuestionOrderAsc(quizSetId)
-        val questionIds = setQuestions.map { it.questionId }
-
-        val questionsMap = questionRepository.findAllById(questionIds).associateBy { it.id }
-        val optionsMap = questionOptionRepository.findByQuestionIdIn(questionIds).groupBy { it.questionId }
-
-        val lessonIds = questionsMap.values.mapNotNull { it.lessonId }
-        val lessonsMap = if (lessonIds.isNotEmpty()) {
-            lessonRepository.findAllById(lessonIds).associateBy { it.id }
-        } else {
-            emptyMap()
-        }
-
-        val questionDTOs = setQuestions.map { sq ->
-            val q = questionsMap[sq.questionId]
-            val lesson = q?.lessonId?.let { lessonsMap[it] }
-            val options = optionsMap[sq.questionId]?.sortedBy { it.optionKey } ?: emptyList()
-
-            PracticeQuestionDTO(
-                id = sq.questionId,
-                order = sq.questionOrder,
-                content = q?.content ?: "",
-                lessonId = q?.lessonId,
-                lessonTitle = lesson?.title,
-                explanation = q?.explanation,
-                options = options.map { opt ->
-                    PracticeOptionDTO(
-                        id = opt.id ?: UUID.randomUUID(),
-                        optionKey = opt.optionKey,
-                        content = opt.content,
-                        isCorrect = opt.isCorrect
-                    )
-                }
-            )
-        }
+        val questionDTOs = buildPracticeQuestions(quizSetId, includeSolution = false)
 
         return PracticePlayQuizResponse(
             id = quizSet.id ?: quizSetId,
@@ -143,7 +157,7 @@ class PracticeService(
     }
 
     /**
-     * Nộp bài thi, chấm điểm, lưu lịch sử và trả về kết quả 
+     * Nộp bài thi, chấm điểm, lưu lịch sử và trả về kết quả kèm lời giải chi tiết
      */
     @Transactional
     fun submitQuiz(userId: UUID, request: SubmitQuizRequest): QuizResultResponse {
@@ -153,9 +167,11 @@ class PracticeService(
 
         val setQuestions = quizSetQuestionRepository.findByQuizSetIdOrderByQuestionOrderAsc(request.quizSetId)
         val questionIds = setQuestions.map { it.questionId }
-        val correctOptionMap = questionOptionRepository.findByQuestionIdIn(questionIds)
-            .filter { it.isCorrect }
-            .associateBy { it.questionId }
+        val correctOptionMap = if (questionIds.isNotEmpty()) {
+            questionOptionRepository.findByQuestionIdIn(questionIds)
+                .filter { it.isCorrect }
+                .associateBy { it.questionId }
+        } else emptyMap()
 
         var correctCount = 0
         val totalQuestions = if (quizSet.totalQuestions > 0) quizSet.totalQuestions else questionIds.size
@@ -174,13 +190,14 @@ class PracticeService(
         val divisor = if (totalQuestions > 0) totalQuestions else 1
         val scoreDouble = (correctCount.toDouble() / divisor.toDouble()) * 100.0
         val scoreInt = scoreDouble.roundToInt()
+        val submittedAt = LocalDateTime.now()
 
         // 3. Lưu bản ghi QuizAttempt
         val attempt = QuizAttempt(
             userId = userId,
             quizSetId = request.quizSetId,
-            startedAt = LocalDateTime.now().minusSeconds((request.timeSpentSeconds ?: 0).toLong()),
-            submittedAt = LocalDateTime.now(),
+            startedAt = submittedAt.minusSeconds((request.timeSpentSeconds ?: 0).toLong()),
+            submittedAt = submittedAt,
             score = BigDecimal(scoreInt),
             correctCount = correctCount,
             totalQuestions = totalQuestions,
@@ -203,13 +220,80 @@ class PracticeService(
             quizAnswerRepository.saveAll(answerEntities)
         }
 
+        val userAnswersMap = rawAnswers.associate { (ans, _) -> ans.questionId to ans.selectedOptionId }
+        val reviewQuestions = buildPracticeQuestions(request.quizSetId, includeSolution = true)
+
         return QuizResultResponse(
             attemptId = attemptId,
             score = scoreInt,
             correctCount = correctCount,
             totalQuestions = totalQuestions,
+            timeSpentSeconds = savedAttempt.timeSpentSeconds ?: request.timeSpentSeconds,
+            submittedAt = savedAttempt.submittedAt ?: submittedAt,
             quizTitle = quizSet.title,
-            summaryText = "Đúng $correctCount/$totalQuestions câu · ${quizSet.title}"
+            summaryText = "Đúng $correctCount/$totalQuestions câu · ${quizSet.title}",
+            questions = reviewQuestions,
+            userAnswers = userAnswersMap
+        )
+    }
+
+    /**
+     * Lấy danh sách các lần làm bài của người dùng đối với một bộ đề (mới nhất lên đầu)
+     */
+    fun getExamAttempts(quizSetId: UUID, userId: UUID): List<QuizAttemptSummaryDTO> {
+        if (!quizSetRepository.existsById(quizSetId)) {
+            throw IllegalArgumentException("Không tìm thấy đề thi với ID: $quizSetId")
+        }
+        val attempts = quizAttemptRepository.findByUserIdAndQuizSetIdOrderBySubmittedAtDesc(userId, quizSetId)
+            .filter { it.score != null }
+
+        return attempts.mapNotNull { attempt ->
+            val attemptId = attempt.id ?: return@mapNotNull null
+            QuizAttemptSummaryDTO(
+                attemptId = attemptId,
+                score = attempt.score?.toInt() ?: 0,
+                correctCount = attempt.correctCount ?: 0,
+                totalQuestions = attempt.totalQuestions,
+                timeSpentSeconds = attempt.timeSpentSeconds,
+                submittedAt = attempt.submittedAt
+            )
+        }
+    }
+
+    /**
+     * Lấy chi tiết kết quả và lời giải cho một lần làm bài đã lưu (dùng cho nút "Lời giải")
+     */
+    fun getAttemptReview(attemptId: UUID, userId: UUID): QuizResultResponse {
+        val attempt = quizAttemptRepository.findById(attemptId).orElseThrow {
+            IllegalArgumentException("Không tìm thấy lượt làm bài!")
+        }
+        if (attempt.userId != userId) {
+            throw IllegalArgumentException("Bạn không có quyền xem lượt làm bài này!")
+        }
+
+        val quizSet = quizSetRepository.findById(attempt.quizSetId).orElseThrow {
+            IllegalArgumentException("Đề thi không tồn tại hoặc đã bị xóa!")
+        }
+
+        val savedAnswers = quizAnswerRepository.findByAttemptId(attemptId)
+        val userAnswersMap = savedAnswers.associate { it.questionId to it.selectedOptionId }
+        val reviewQuestions = buildPracticeQuestions(attempt.quizSetId, includeSolution = true)
+
+        val scoreInt = attempt.score?.toInt() ?: 0
+        val correctCount = attempt.correctCount ?: 0
+        val totalQuestions = if (attempt.totalQuestions > 0) attempt.totalQuestions else reviewQuestions.size
+
+        return QuizResultResponse(
+            attemptId = attemptId,
+            score = scoreInt,
+            correctCount = correctCount,
+            totalQuestions = totalQuestions,
+            timeSpentSeconds = attempt.timeSpentSeconds,
+            submittedAt = attempt.submittedAt,
+            quizTitle = quizSet.title,
+            summaryText = "Đúng $correctCount/$totalQuestions câu · ${quizSet.title}",
+            questions = reviewQuestions,
+            userAnswers = userAnswersMap
         )
     }
 }

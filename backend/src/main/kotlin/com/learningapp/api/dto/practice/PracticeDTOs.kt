@@ -1,5 +1,6 @@
 package com.learningapp.api.dto.practice
 
+import java.time.LocalDateTime
 import java.util.UUID
 
 data class PracticeExamItemDTO(
@@ -56,11 +57,24 @@ data class SubmitQuizRequest(
     val answers: List<SubmitAnswerItem>
 )
 
+data class QuizAttemptSummaryDTO(
+    val attemptId: UUID,
+    val score: Int,
+    val correctCount: Int,
+    val totalQuestions: Int,
+    val timeSpentSeconds: Int? = null,
+    val submittedAt: LocalDateTime? = null
+)
+
 data class QuizResultResponse(
     val attemptId: UUID,
     val score: Int,
     val correctCount: Int,
     val totalQuestions: Int,
+    val timeSpentSeconds: Int? = null,
+    val submittedAt: LocalDateTime? = null,
     val quizTitle: String,
-    val summaryText: String
+    val summaryText: String,
+    val questions: List<PracticeQuestionDTO> = emptyList(),
+    val userAnswers: Map<UUID, UUID?> = emptyMap()
 )

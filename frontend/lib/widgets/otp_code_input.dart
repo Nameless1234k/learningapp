@@ -207,6 +207,7 @@ class _OtpCodeInputState extends State<OtpCodeInput> {
       if (index < _otpLength - 1) {
         _focusNodes[index + 1].requestFocus();
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
           if (_controllers[index + 1].text.isNotEmpty) {
             _controllers[index + 1].selection = TextSelection(
               baseOffset: 0,
@@ -234,6 +235,7 @@ class _OtpCodeInputState extends State<OtpCodeInput> {
       if (index < _otpLength - 1) {
         _focusNodes[index + 1].requestFocus();
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
           if (_controllers[index + 1].text.isNotEmpty) {
             _controllers[index + 1].selection = TextSelection(
               baseOffset: 0,
@@ -320,6 +322,7 @@ class _OtpCodeInputState extends State<OtpCodeInput> {
                     onTap: () {
                       // Khi bấm vào bất kỳ ô nào, tự động bôi đen ký tự để có thể gõ đè hoặc xóa ngay
                       WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
                         if (_controllers[index].text.isNotEmpty) {
                           _controllers[index].selection = TextSelection(
                             baseOffset: 0,

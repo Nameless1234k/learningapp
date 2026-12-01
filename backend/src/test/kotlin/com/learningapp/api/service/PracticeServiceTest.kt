@@ -108,7 +108,7 @@ class PracticeServiceTest {
     }
 
     @Test
-    @DisplayName("TC-PRACTICE-03: Lấy bộ câu hỏi để làm bài (Screen 18, 19, 20)")
+    @DisplayName("TC-PRACTICE-03: Lấy bộ câu hỏi để làm bài (/play ẩn đáp án đúng & lời giải)")
     fun testGetQuizPlay_Success() {
         val quizId = UUID.randomUUID()
         val q1Id = UUID.randomUUID()
@@ -117,7 +117,12 @@ class PracticeServiceTest {
 
         val quizSet = QuizSet(id = quizId, title = "Đề test", totalQuestions = 1, timeLimit = 10)
         val sq = QuizSetQuestion(quizSetId = quizId, questionId = q1Id, questionOrder = 1)
-        val question = Question(id = q1Id, subjectId = UUID.randomUUID(), content = "Câu hỏi 1")
+        val question = Question(
+            id = q1Id,
+            subjectId = UUID.randomUUID(),
+            content = "Câu hỏi 1",
+            explanation = "Giải thích mật"
+        )
         val opt1 = QuestionOption(id = opt1Id, questionId = q1Id, optionKey = "A", content = "Đáp án A", isCorrect = true)
         val opt2 = QuestionOption(id = opt2Id, questionId = q1Id, optionKey = "B", content = "Đáp án B", isCorrect = false)
 
@@ -132,8 +137,9 @@ class PracticeServiceTest {
         assertEquals(1, response.questions.size)
         val q = response.questions.first()
         assertEquals("Câu hỏi 1", q.content)
+        assertNull(q.explanation)
         assertEquals(2, q.options.size)
-        assertTrue(q.options.first { it.optionKey == "A" }.isCorrect)
+        assertFalse(q.options.first { it.optionKey == "A" }.isCorrect)
         assertFalse(q.options.first { it.optionKey == "B" }.isCorrect)
     }
 
@@ -187,7 +193,81 @@ class PracticeServiceTest {
         assertEquals(50, result.score)
         assertEquals(1, result.correctCount)
         assertEquals(2, result.totalQuestions)
+        assertEquals(120, result.timeSpentSeconds)
         assertEquals("Đề tổng hợp giữa kỳ", result.quizTitle)
         assertEquals("Đúng 1/2 câu · Đề tổng hợp giữa kỳ", result.summaryText)
+        assertEquals(optCorrect1, result.userAnswers[q1Id])
+        assertEquals(optWrong1, result.userAnswers[q2Id])
+        assertEquals(2, result.questions.size)
+        assertTrue(result.questions.first { it.id == q1Id }.options.first { it.id == optCorrect1 }.isCorrect)
+    }
+
+    @Test
+    @DisplayName("TC-PRACTICE-05: Lấy lịch sử các lần làm bài của 1 đề thi")
+    fun testGetExamAttempts_Success() {
+        val userId = UUID.randomUUID()
+        val quizId = UUID.randomUUID()
+        val att1 = QuizAttempt(
+            id = UUID.randomUUID(),
+            userId = userId,
+            quizSetId = quizId,
+            score = BigDecimal(90),
+            correctCount = 9,
+            totalQuestions = 10,
+            timeSpentSeconds = 180
+        )
+
+        `when`(quizSetRepository.existsById(quizId)).thenReturn(true)
+        `when`(quizAttemptRepository.findByUserIdAndQuizSetIdOrderBySubmittedAtDesc(userId, quizId))
+            .thenReturn(listOf(att1))
+
+        val list = practiceService.getExamAttempts(quizId, userId)
+        assertEquals(1, list.size)
+        assertEquals(90, list.first().score)
+        assertEquals(180, list.first().timeSpentSeconds)
+    }
+
+    @Test
+    @DisplayName("TC-PRACTICE-06: Xem lại lời giải của lần làm bài cũ và chặn xem chéo tài khoản")
+    fun testGetAttemptReview_SuccessAndAuthCheck() {
+        val userId = UUID.randomUUID()
+        val otherUserId = UUID.randomUUID()
+        val attemptId = UUID.randomUUID()
+        val quizId = UUID.randomUUID()
+        val q1Id = UUID.randomUUID()
+        val opt1Id = UUID.randomUUID()
+
+        val attempt = QuizAttempt(
+            id = attemptId,
+            userId = userId,
+            quizSetId = quizId,
+            score = BigDecimal(100),
+            correctCount = 1,
+            totalQuestions = 1,
+            timeSpentSeconds = 45
+        )
+        val quizSet = QuizSet(id = quizId, title = "Đề ôn tập", totalQuestions = 1, timeLimit = 10)
+        val sq = QuizSetQuestion(quizSetId = quizId, questionId = q1Id, questionOrder = 1)
+        val question = Question(id = q1Id, subjectId = UUID.randomUUID(), content = "Câu 1", explanation = "Vì A đúng")
+        val opt1 = QuestionOption(id = opt1Id, questionId = q1Id, optionKey = "A", content = "A", isCorrect = true)
+        val answer = QuizAnswer(attemptId = attemptId, questionId = q1Id, selectedOptionId = opt1Id, isCorrect = true)
+
+        `when`(quizAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt))
+        `when`(quizSetRepository.findById(quizId)).thenReturn(Optional.of(quizSet))
+        `when`(quizAnswerRepository.findByAttemptId(attemptId)).thenReturn(listOf(answer))
+        `when`(quizSetQuestionRepository.findByQuizSetIdOrderByQuestionOrderAsc(quizId)).thenReturn(listOf(sq))
+        `when`(questionRepository.findAllById(listOf(q1Id))).thenReturn(listOf(question))
+        `when`(questionOptionRepository.findByQuestionIdIn(listOf(q1Id))).thenReturn(listOf(opt1))
+
+        val review = practiceService.getAttemptReview(attemptId, userId)
+        assertEquals(100, review.score)
+        assertEquals(45, review.timeSpentSeconds)
+        assertEquals("Vì A đúng", review.questions.first().explanation)
+        assertTrue(review.questions.first().options.first().isCorrect)
+        assertEquals(opt1Id, review.userAnswers[q1Id])
+
+        assertThrows(IllegalArgumentException::class.java) {
+            practiceService.getAttemptReview(attemptId, otherUserId)
+        }
     }
 }

@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import '../models/practice_model.dart';
+import '../services/practice_service.dart';
 
 // =========================================================================================
 // [TÊN FILE: quiz_result_screen.dart]
 // [VỊ TRÍ]: lib/screens/quiz_result_screen.dart
 // [MỤC ĐÍCH]: Màn hình Tổng kết Kết quả làm bài thi & Chế độ Xem lời giải chi tiết.
-// - Hiển thị Điểm số và 2 nút: "Quay về trang chủ" và "Xem lời giải".
+// - Hiển thị Điểm số, Thời gian làm bài và 3 nút: "Xem lời giải", "Làm lại", "Quay về trang luyện tập".
+// - Hỗ trợ chuyển xem lại các lần làm bài trước đó (nếu mở từ nút "Lời giải" trên thẻ đề).
 // - Chế độ Xem lời giải:
 //   + Hiển thị lại câu hỏi, đáp án đúng (Xanh lá), đáp án người dùng chọn sai (Màu Cam).
-//   + Tinh gọn giao diện: Đã xóa các nhãn text thừa (Bạn đã chọn đúng/sai, Chính xác, Chưa đúng, Chưa làm).
 //   + Khung "Giải thích & chú thích" và "Trích dẫn" đặt kề sát dưới câu hỏi.
-//   + Mũi tên chuyển câu phối màu đồng bộ thương hiệu (Brand Color #15193B).
-//   + Nút "Xem điểm số" được tăng chiều cao và thu hẹp bề ngang gọn gàng.
 // =========================================================================================
 
 class QuizResultScreen extends StatefulWidget {
@@ -19,6 +18,9 @@ class QuizResultScreen extends StatefulWidget {
   final String quizSetId;
   final List<PracticeQuestionModel> questions;
   final Map<String, String?> userAnswers;
+  final bool initialReviewMode;
+  final List<QuizAttemptSummaryModel> attempts;
+  final PracticeService? practiceService;
 
   const QuizResultScreen({
     super.key,
@@ -26,6 +28,9 @@ class QuizResultScreen extends StatefulWidget {
     required this.quizSetId,
     this.questions = const [],
     this.userAnswers = const {},
+    this.initialReviewMode = false,
+    this.attempts = const [],
+    this.practiceService,
   });
 
   @override
@@ -33,8 +38,178 @@ class QuizResultScreen extends StatefulWidget {
 }
 
 class _QuizResultScreenState extends State<QuizResultScreen> {
-  bool _isReviewMode = false;
+  late bool _isReviewMode;
   int _reviewIndex = 0;
+  late QuizResultModel _currentResult;
+  late List<PracticeQuestionModel> _currentQuestions;
+  late Map<String, String?> _currentUserAnswers;
+  late final PracticeService _practiceService;
+  bool _isSwitchingAttempt = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _isReviewMode = widget.initialReviewMode;
+    _currentResult = widget.result;
+    _currentQuestions = widget.questions.isNotEmpty ? widget.questions : widget.result.questions;
+    _currentUserAnswers = widget.userAnswers.isNotEmpty ? widget.userAnswers : widget.result.userAnswers;
+    _practiceService = widget.practiceService ?? PracticeService();
+  }
+
+  String _formatDuration(int? seconds) {
+    if (seconds == null || seconds < 0) return '';
+    final mins = (seconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (seconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  String _formatAttemptDate(DateTime? dt) {
+    if (dt == null) return '';
+    final local = dt.toLocal();
+    final d = local.day.toString().padLeft(2, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final h = local.hour.toString().padLeft(2, '0');
+    final min = local.minute.toString().padLeft(2, '0');
+    return '$d/$m $h:$min';
+  }
+
+  Future<void> _showAttemptsPicker(bool isDark) async {
+    if (widget.attempts.length <= 1 || _isSwitchingAttempt) return;
+
+    final selected = await showModalBottomSheet<QuizAttemptSummaryModel>(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Chọn lần làm bài (${widget.attempts.length} lần)',
+                style: TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF15193B),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: widget.attempts.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, idx) {
+                    final att = widget.attempts[idx];
+                    final isCurrent = att.attemptId == _currentResult.attemptId;
+                    final timeText = _formatDuration(att.timeSpentSeconds);
+                    final dateText = _formatAttemptDate(att.submittedAt);
+                    final attemptNumber = widget.attempts.length - idx;
+                    return InkWell(
+                      onTap: () => Navigator.of(ctx).pop(att),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? (isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF))
+                              : (isDark ? const Color(0xFF0F172A).withValues(alpha: 0.4) : const Color(0xFFF8FAFC)),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isCurrent
+                                ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB))
+                                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            width: isCurrent ? 1.5 : 1.0,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Lần $attemptNumber${idx == 0 ? ' (Mới nhất)' : ''}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark ? Colors.white : const Color(0xFF15193B),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Đúng ${att.correctCount}/${att.totalQuestions} câu'
+                                    '${timeText.isNotEmpty ? ' • $timeText' : ''}'
+                                    '${dateText.isNotEmpty ? ' • $dateText' : ''}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              '${att.score} điểm',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                              ),
+                            ),
+                            if (isCurrent) ...[
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 18,
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (selected == null || selected.attemptId == _currentResult.attemptId || !mounted) {
+      return;
+    }
+
+    setState(() => _isSwitchingAttempt = true);
+    try {
+      final review = await _practiceService.getAttemptReview(selected.attemptId);
+      if (!mounted) return;
+      setState(() {
+        _currentResult = review;
+        _currentQuestions = review.questions;
+        _currentUserAnswers = review.userAnswers;
+        _reviewIndex = 0;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSwitchingAttempt = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,10 +220,10 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) {
-          if (_isReviewMode) {
+          if (_isReviewMode && !widget.initialReviewMode) {
             setState(() => _isReviewMode = false);
           } else {
-            Navigator.of(context).pop(true);
+            Navigator.of(context).pop('back');
           }
         }
       },
@@ -56,9 +231,15 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
         backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
         endDrawer: _isReviewMode ? _buildReviewDrawer(context, isDark, screenWidth) : null,
         body: SafeArea(
-          child: _isReviewMode
-              ? _buildReviewView(context, isDark)
-              : _buildScoreView(context, isDark),
+          child: _isSwitchingAttempt
+              ? Center(
+                  child: CircularProgressIndicator(
+                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                  ),
+                )
+              : (_isReviewMode
+                  ? _buildReviewView(context, isDark)
+                  : _buildScoreView(context, isDark)),
         ),
       ),
     );
@@ -68,10 +249,29 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
   // VIEW 1: MÀN HÌNH ĐIỂM SỐ
   // =========================================================================================
   Widget _buildScoreView(BuildContext context, bool isDark) {
+    final durationText = _formatDuration(_currentResult.timeSpentSeconds);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
       child: Column(
         children: [
+          if (widget.attempts.length > 1)
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: () => _showAttemptsPicker(isDark),
+                icon: const Icon(Icons.history_rounded, size: 17),
+                label: Text('Lịch sử (${widget.attempts.length} lần)'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                  side: BorderSide(
+                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+
           const Spacer(flex: 3),
 
           // 1. Chữ nhỏ: "kết quả"
@@ -87,7 +287,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
 
           // 2. Điểm số trung tâm
           Text(
-            '${widget.result.score}',
+            '${_currentResult.score}',
             style: TextStyle(
               fontSize: 84,
               fontWeight: FontWeight.w800,
@@ -100,9 +300,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
 
           // 3. Thống kê chi tiết
           Text(
-            widget.result.summaryText.isNotEmpty
-                ? widget.result.summaryText
-                : 'Đúng ${widget.result.correctCount}/${widget.result.totalQuestions} câu · ${widget.result.quizTitle}',
+            _currentResult.summaryText.isNotEmpty
+                ? _currentResult.summaryText
+                : 'Đúng ${_currentResult.correctCount}/${_currentResult.totalQuestions} câu · ${_currentResult.quizTitle}',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 15,
@@ -110,11 +310,40 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
               color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
             ),
           ),
+          if (durationText.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    size: 15,
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Thời gian làm bài: $durationText',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           const Spacer(flex: 4),
 
           // 4. NÚT 1: "Xem lời giải" (Mở chế độ review)
-          if (widget.questions.isNotEmpty) ...[
+          if (_currentQuestions.isNotEmpty) ...[
             SizedBox(
               width: double.infinity,
               height: 54,
@@ -143,16 +372,47 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
           ],
 
-          // 5. NÚT 2: "Quay về trang luyện tập"
+          // 5. NÚT 2: "Làm lại"
           SizedBox(
             width: double.infinity,
-            height: 54,
+            height: 52,
             child: OutlinedButton.icon(
               onPressed: () {
-                Navigator.of(context).pop(true);
+                Navigator.of(context).pop('retake');
+              },
+              style: OutlinedButton.styleFrom(
+                backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.transparent,
+                foregroundColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                side: BorderSide(
+                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                  width: 1.5,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              icon: const Icon(Icons.replay_rounded, size: 20),
+              label: const Text(
+                'Làm lại',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // 6. NÚT 3: "Quay về trang luyện tập"
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.of(context).pop('back');
               },
               style: OutlinedButton.styleFrom(
                 backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.transparent,
@@ -179,7 +439,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
         ],
       ),
     );
@@ -189,24 +449,42 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
   // VIEW 2: CHẾ ĐỘ XEM LỜI GIẢI CHI TIẾT
   // =========================================================================================
   Widget _buildReviewView(BuildContext context, bool isDark) {
-    if (widget.questions.isEmpty || _reviewIndex >= widget.questions.length) {
-      return const Center(child: Text('Không có dữ liệu câu hỏi để xem lại.'));
+    if (_currentQuestions.isEmpty || _reviewIndex >= _currentQuestions.length) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('Không có dữ liệu câu hỏi để xem lại.'),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop('back'),
+              child: const Text('Quay lại'),
+            ),
+          ],
+        ),
+      );
     }
 
-    final question = widget.questions[_reviewIndex];
-    final selectedOptionId = widget.userAnswers[question.id];
+    final question = _currentQuestions[_reviewIndex];
+    final selectedOptionId = _currentUserAnswers[question.id];
 
     return Column(
       children: [
-        // 1. Header: Nút Quay lại kết quả + Tiêu đề + Icon Mục lục
+        // 1. Header: Nút Quay lại + Tiêu đề + Lịch sử các lần làm (nếu có) + Icon Mục lục
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
           child: Row(
             children: [
               IconButton(
-                onPressed: () => setState(() => _isReviewMode = false),
+                onPressed: () {
+                  if (widget.initialReviewMode) {
+                    Navigator.of(context).pop('back');
+                  } else {
+                    setState(() => _isReviewMode = false);
+                  }
+                },
                 icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: 'Về điểm số',
+                tooltip: widget.initialReviewMode ? 'Quay về trang luyện tập' : 'Về điểm số',
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -218,7 +496,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      'Câu ${_reviewIndex + 1}/${widget.questions.length}',
+                      'Câu ${_reviewIndex + 1}/${_currentQuestions.length} • ${_currentResult.score} điểm',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -228,6 +506,16 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                   ],
                 ),
               ),
+              if (widget.attempts.length > 1)
+                IconButton(
+                  onPressed: () => _showAttemptsPicker(isDark),
+                  tooltip: 'Chọn lần làm khác',
+                  icon: Icon(
+                    Icons.history_rounded,
+                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF15193B),
+                    size: 22,
+                  ),
+                ),
               // Nút mở Drawer Mục lục
               Builder(
                 builder: (drawerCtx) => IconButton(
@@ -445,7 +733,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                 height: 52,
                 width: 52,
                 child: IconButton(
-                  onPressed: _reviewIndex < widget.questions.length - 1
+                  onPressed: _reviewIndex < _currentQuestions.length - 1
                       ? () => setState(() => _reviewIndex++)
                       : null,
                   tooltip: 'Câu sau',
@@ -598,10 +886,10 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                   mainAxisSpacing: 10,
                   childAspectRatio: 1.0,
                 ),
-                itemCount: widget.questions.length,
+                itemCount: _currentQuestions.length,
                 itemBuilder: (context, index) {
-                  final q = widget.questions[index];
-                  final selectedOptId = widget.userAnswers[q.id];
+                  final q = _currentQuestions[index];
+                  final selectedOptId = _currentUserAnswers[q.id];
                   final isCurrent = _reviewIndex == index;
 
                   Color bgColor;

@@ -70,7 +70,7 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
-      if (result == true) {
+      if (result == true && mounted) {
         _showToast('Đã thêm $typeName thành công!');
       }
     } else {
@@ -85,7 +85,7 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
-      if (result == true) {
+      if (result == true && mounted) {
         _showToast('Đã thêm $typeName thành công!');
       }
     }
@@ -105,7 +105,11 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
     final typeName = isLesson ? 'bài học' : 'môn học';
 
     if (isLesson) {
-      final lesson = _controller.lessons.firstWhere((l) => l.id == selectedId);
+      final lesson = _controller.lessons.where((l) => l.id == selectedId).firstOrNull;
+      if (lesson == null) {
+        _showToast('Không tìm thấy $typeName đã chọn!', isError: true);
+        return;
+      }
       final result = await LessonDialog.show(
         context,
         subjects: _controller.subjects,
@@ -123,11 +127,15 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
-      if (result == true) {
+      if (result == true && mounted) {
         _showToast('Đã cập nhật $typeName thành công!');
       }
     } else {
-      final subject = _controller.subjects.firstWhere((s) => s.id == selectedId);
+      final subject = _controller.subjects.where((s) => s.id == selectedId).firstOrNull;
+      if (subject == null) {
+        _showToast('Không tìm thấy $typeName đã chọn!', isError: true);
+        return;
+      }
       final result = await SubjectDialog.show(
         context,
         initialSubject: subject,
@@ -141,7 +149,7 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           );
         },
       );
-      if (result == true) {
+      if (result == true && mounted) {
         _showToast('Đã cập nhật $typeName thành công!');
       }
     }
@@ -311,7 +319,9 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
-                          value: _controller.selectedSubjectFilter,
+                          value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectFilter)
+                              ? _controller.selectedSubjectFilter
+                              : null,
                           hint: const Text('Môn học: tất cả', style: TextStyle(fontSize: 14, color: Color(0xFF475569))),
                           icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF475569)),
                           items: [

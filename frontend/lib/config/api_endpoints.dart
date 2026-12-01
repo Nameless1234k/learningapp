@@ -58,6 +58,7 @@ class ApiEndpoints {
 
   // 8. Phân hệ Luyện tập (Practice & Quiz)
   static const String practiceDashboardAPI = '$baseUrl/practice/dashboard';
-  static const String practicePlayExamAPI = '$baseUrl/practice/exams'; // + '/{id}/play'
+  static const String practicePlayExamAPI = '$baseUrl/practice/exams'; // + '/{id}/play' | '/{id}/attempts'
   static const String practiceSubmitExamAPI = '$baseUrl/practice/exams'; // + '/{id}/submit'
+  static const String practiceAttemptReviewAPI = '$baseUrl/practice/attempts'; // + '/{attemptId}/review'
 }

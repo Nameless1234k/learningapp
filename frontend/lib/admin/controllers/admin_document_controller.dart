@@ -15,9 +15,23 @@ import '../services/admin_api_service.dart';
 
 class AdminDocumentController extends ChangeNotifier {
   final AdminApiService _apiService;
+  bool _isDisposed = false;
 
   AdminDocumentController({AdminApiService? apiService})
       : _apiService = apiService ?? AdminApiService();
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_isDisposed) {
+      super.notifyListeners();
+    }
+  }
 
   int _selectedSubTab = 0; // 0 = Bài học, 1 = Môn học
   List<AdminLessonModel> _lessons = [];
@@ -75,6 +89,7 @@ class AdminDocumentController extends ChangeNotifier {
         documentId: lesson.documentId,
         filePath: lesson.filePath,
       );
+      if (fileUrl.isEmpty) continue;
 
       http.head(Uri.parse(fileUrl)).then((res) {
         if (res.statusCode == 200) {

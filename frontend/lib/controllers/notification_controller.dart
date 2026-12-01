@@ -40,6 +40,7 @@ class NotificationController extends ChangeNotifier {
   int _unreadCount = 0;
   DateTime? _lastSnapshotTime;
   Timer? _pollingTimer;
+  final Set<Object> _pollingOwners = {};
 
   List<NotificationModel> get notifications => _notifications;
   bool get isLoading => _isLoading;
@@ -49,15 +50,25 @@ class NotificationController extends ChangeNotifier {
   DateTime? get lastSnapshotTime => _lastSnapshotTime;
 
   /// Bắt đầu lắng nghe tự động (Polling định kỳ) để tự động phát hiện khi CSDL có thông báo mới
-  void startPolling({String? userId, Duration interval = const Duration(seconds: 30)}) {
+  void startPolling({String? userId, Duration interval = const Duration(seconds: 30), Object? owner}) {
+    if (owner != null) {
+      _pollingOwners.add(owner);
+      if (_pollingTimer?.isActive ?? false) return;
+    }
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(interval, (_) {
       checkUnread(userId: userId);
     });
   }
 
-  /// Dừng lắng nghe tự động
-  void stopPolling() {
+  /// Dừng lắng nghe tự động (chỉ hủy timer khi không còn widget nào đăng ký polling)
+  void stopPolling({Object? owner}) {
+    if (owner != null) {
+      _pollingOwners.remove(owner);
+      if (_pollingOwners.isNotEmpty) return;
+    } else {
+      _pollingOwners.clear();
+    }
     _pollingTimer?.cancel();
     _pollingTimer = null;
   }

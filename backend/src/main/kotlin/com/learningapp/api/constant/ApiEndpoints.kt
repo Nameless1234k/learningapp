@@ -62,5 +62,7 @@ object ApiEndpoints {
         const val DASHBOARD = "/dashboard"
         const val PLAY = "/exams/{id}/play"
         const val SUBMIT = "/exams/{id}/submit"
+        const val ATTEMPTS = "/exams/{id}/attempts"
+        const val ATTEMPT_REVIEW = "/attempts/{attemptId}/review"
     }
 }

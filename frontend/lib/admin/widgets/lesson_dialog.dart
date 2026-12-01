@@ -105,6 +105,7 @@ class _LessonDialogState extends State<LessonDialog> {
       if (files.isNotEmpty) {
         final file = files.first;
         final size = (await file.length()) ?? 0;
+        if (!mounted) return;
 
         if (size > maxFileSize) {
           setState(() {
@@ -114,6 +115,7 @@ class _LessonDialogState extends State<LessonDialog> {
         }
 
         final bytes = await file.readAsBytes();
+        if (!mounted) return;
         setState(() {
           _selectedFileName = file.name;
           _selectedFileBytes = bytes;
@@ -122,6 +124,7 @@ class _LessonDialogState extends State<LessonDialog> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'Không thể chọn file: $e';
       });
@@ -157,6 +160,7 @@ class _LessonDialogState extends State<LessonDialog> {
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = e.toString().replaceAll("Exception: ", "");

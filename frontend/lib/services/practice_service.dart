@@ -69,4 +69,36 @@ class PracticeService {
     }
     throw Exception('Nộp bài thi thất bại');
   }
+
+  /// Lấy danh sách các lần làm bài của người dùng đối với một bộ đề
+  Future<List<QuizAttemptSummaryModel>> getExamAttempts(String quizSetId) async {
+    final userId = UserSession.currentUserId;
+    if (userId == null || userId.isEmpty) {
+      throw Exception('Vui lòng đăng nhập để xem lịch sử làm bài');
+    }
+
+    final url = '${ApiEndpoints.practicePlayExamAPI}/$quizSetId/attempts?userId=$userId';
+    final response = await _apiClient.get(url);
+    if (response is List) {
+      return response
+          .map((e) => QuizAttemptSummaryModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    throw Exception('Không thể tải lịch sử làm bài');
+  }
+
+  /// Lấy chi tiết kết quả và lời giải của một lần làm bài đã lưu
+  Future<QuizResultModel> getAttemptReview(String attemptId) async {
+    final userId = UserSession.currentUserId;
+    if (userId == null || userId.isEmpty) {
+      throw Exception('Vui lòng đăng nhập để xem lời giải');
+    }
+
+    final url = '${ApiEndpoints.practiceAttemptReviewAPI}/$attemptId/review?userId=$userId';
+    final response = await _apiClient.get(url);
+    if (response is Map<String, dynamic>) {
+      return QuizResultModel.fromJson(response);
+    }
+    throw Exception('Không thể tải lời giải bài thi');
+  }
 }
