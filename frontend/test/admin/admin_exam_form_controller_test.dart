@@ -193,7 +193,7 @@ void main() {
   });
 
   group('AdminExamFormScreen Widget Tests', () {
-    testWidgets('TC-UI-01: "Trích dẫn" là văn bản thuần (không icon, không khung) và mặc định hiển thị "Không gắn bài"', (tester) async {
+    testWidgets('TC-UI-01: "Liên quan đến" là văn bản thuần (không icon, không khung) và mặc định hiển thị "Không gắn bài"', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1400, 1400));
 
       await tester.pumpWidget(
@@ -207,8 +207,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Kiểm tra nhãn "Trích dẫn" hiển thị
-      final labelFinder = find.text('Trích dẫn');
+      // 1. Kiểm tra nhãn "Liên quan đến" hiển thị
+      final labelFinder = find.text('Liên quan đến');
       expect(labelFinder, findsOneWidget);
 
       // 2. Đảm bảo KHÔNG còn Icon Icons.menu_book_outlined cạnh nhãn

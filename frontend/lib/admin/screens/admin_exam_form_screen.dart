@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../controllers/admin_exam_form_controller.dart';
@@ -181,7 +182,9 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
               child: Scrollbar(
                 thumbVisibility: true,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(48, 28, 80, 48),
+                  padding: MediaQuery.sizeOf(context).width < 700
+                      ? const EdgeInsets.fromLTRB(16, 20, 16, 32)
+                      : const EdgeInsets.fromLTRB(48, 28, 80, 48),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1200),
@@ -233,162 +236,172 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
                           ),
                           const SizedBox(height: 20),
 
-                          // 2. Hàng Môn học + Thời gian làm bài + Số câu hỏi
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Dropdown Môn học
-                              Expanded(
-                                flex: 3,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Môn học',
-                                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: Color(0xFF1E2238)),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    DropdownButtonFormField<String>(
-                                      initialValue: _controller.selectedSubjectId,
-                                      isExpanded: true,
-                                      decoration: InputDecoration(
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFF1E2238), width: 1.5),
-                                        ),
-                                        errorBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
-                                        ),
-                                        focusedErrorBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
-                                        ),
-                                        errorStyle: const TextStyle(
-                                          color: Color(0xFFDC2626),
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w500,
-                                        ),
+                          // 2. Hàng Môn học + Thời gian làm bài + Số câu hỏi (tự chuyển dọc khi thu hẹp/phóng to)
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final subjectField = Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Môn học',
+                                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: Color(0xFF1E2238)),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<String>(
+                                    initialValue: _controller.selectedSubjectId,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                                       ),
-                                      validator: (val) {
-                                        if (val == null || val.isEmpty) return 'Vui lòng chọn môn học';
-                                        return null;
-                                      },
-                                      items: widget.subjects.map((s) {
-                                        return DropdownMenuItem<String>(
-                                          value: s.id,
-                                          child: Text(s.name, overflow: TextOverflow.ellipsis),
-                                        );
-                                      }).toList(),
-                                      onChanged: (val) {
-                                        _controller.onSubjectChanged(val);
-                                      },
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFF1E2238), width: 1.5),
+                                      ),
+                                      errorBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
+                                      ),
+                                      focusedErrorBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
+                                      ),
+                                      errorStyle: const TextStyle(
+                                        color: Color(0xFFDC2626),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 24),
+                                    validator: (val) {
+                                      if (val == null || val.isEmpty) return 'Vui lòng chọn môn học';
+                                      return null;
+                                    },
+                                    items: widget.subjects.map((s) {
+                                      return DropdownMenuItem<String>(
+                                        value: s.id,
+                                        child: Text(s.name, overflow: TextOverflow.ellipsis),
+                                      );
+                                    }).toList(),
+                                    onChanged: (val) {
+                                      _controller.onSubjectChanged(val);
+                                    },
+                                  ),
+                                ],
+                              );
 
-                              // Thời gian làm bài (phút) - Có nút tăng giảm kiểu type=number trong HTML
-                              Expanded(
-                                flex: 2,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Thời gian làm bài (phút)',
-                                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: Color(0xFF1E2238)),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    TextFormField(
-                                      controller: _controller.timeLimitController,
-                                      focusNode: _controller.timeLimitFocusNode,
-                                      keyboardType: TextInputType.number,
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                        LengthLimitingTextInputFormatter(4),
-                                      ],
-                                      decoration: InputDecoration(
-                                        hintText: 'Nhập số phút (VD: 45)',
-                                        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFF1E2238), width: 1.5),
-                                        ),
-                                        errorBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
-                                        ),
-                                        focusedErrorBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
-                                        ),
-                                        errorStyle: const TextStyle(
-                                          color: Color(0xFFDC2626),
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                        // Nút mũi tên tăng giảm số phút chuẩn type=number HTML
-                                        suffixIcon: Container(
-                                          width: 36,
-                                          height: 44,
-                                          margin: const EdgeInsets.only(right: 6),
-                                          child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              InkWell(
-                                                canRequestFocus: false,
-                                                onTap: _controller.incrementTimeLimit,
-                                                borderRadius: BorderRadius.circular(4),
-                                                child: const Icon(
-                                                  Icons.keyboard_arrow_up,
-                                                  size: 20,
-                                                  color: Color(0xFF475569),
-                                                ),
+                              final timeField = Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Thời gian làm bài (phút)',
+                                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: Color(0xFF1E2238)),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextFormField(
+                                    controller: _controller.timeLimitController,
+                                    focusNode: _controller.timeLimitFocusNode,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(4),
+                                    ],
+                                    decoration: InputDecoration(
+                                      hintText: 'Nhập số phút (VD: 45)',
+                                      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFF1E2238), width: 1.5),
+                                      ),
+                                      errorBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFDC2626), width: 1.5),
+                                      ),
+                                      focusedErrorBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        borderSide: const BorderSide(color: Color(0xFFDC2626), width: 2),
+                                      ),
+                                      errorStyle: const TextStyle(
+                                        color: Color(0xFFDC2626),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      // Nút mũi tên tăng giảm số phút chuẩn type=number HTML
+                                      suffixIcon: Container(
+                                        width: 36,
+                                        height: 44,
+                                        margin: const EdgeInsets.only(right: 6),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            InkWell(
+                                              canRequestFocus: false,
+                                              onTap: _controller.incrementTimeLimit,
+                                              borderRadius: BorderRadius.circular(4),
+                                              child: const Icon(
+                                                Icons.keyboard_arrow_up,
+                                                size: 20,
+                                                color: Color(0xFF475569),
                                               ),
-                                              InkWell(
-                                                canRequestFocus: false,
-                                                onTap: _controller.decrementTimeLimit,
-                                                borderRadius: BorderRadius.circular(4),
-                                                child: const Icon(
-                                                  Icons.keyboard_arrow_down,
-                                                  size: 20,
-                                                  color: Color(0xFF475569),
-                                                ),
+                                            ),
+                                            InkWell(
+                                              canRequestFocus: false,
+                                              onTap: _controller.decrementTimeLimit,
+                                              borderRadius: BorderRadius.circular(4),
+                                              child: const Icon(
+                                                Icons.keyboard_arrow_down,
+                                                size: 20,
+                                                color: Color(0xFF475569),
                                               ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      validator: (val) {
-                                        if (val == null || val.trim().isEmpty) return 'Vui lòng nhập số phút';
-                                        final n = int.tryParse(val.trim());
-                                        if (n == null || n <= 0) return 'Thời gian làm bài phải > 0 phút';
-                                        return null;
-                                      },
                                     ),
+                                    validator: (val) {
+                                      if (val == null || val.trim().isEmpty) return 'Vui lòng nhập số phút';
+                                      final n = int.tryParse(val.trim());
+                                      if (n == null || n <= 0) return 'Thời gian làm bài phải > 0 phút';
+                                      return null;
+                                    },
+                                  ),
+                                ],
+                              );
+
+                              if (constraints.maxWidth < 540) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    subjectField,
+                                    const SizedBox(height: 16),
+                                    timeField,
                                   ],
-                                ),
-                              ),
-                            ],
+                                );
+                              }
+
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(flex: 3, child: subjectField),
+                                  const SizedBox(width: 24),
+                                  Expanded(flex: 2, child: timeField),
+                                ],
+                              );
+                            },
                           ),
                           const SizedBox(height: 16),
 
@@ -515,8 +528,10 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
           spacing: 12,
           runSpacing: 10,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 Text(
                   'Câu ${qIndex + 1}',
@@ -526,7 +541,6 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
                     color: Color(0xFF1E2238),
                   ),
                 ),
-                const SizedBox(width: 14),
                 const Text(
                   'Liên quan đến',
                   style: TextStyle(
@@ -535,7 +549,6 @@ class _AdminExamFormScreenState extends State<AdminExamFormScreen> {
                     color: Color(0xFF334155),
                   ),
                 ),
-                const SizedBox(width: 10),
                 _LessonDropdown(
                   selectedLessonId: qItem.selectedLessonId,
                   lessons: lessonsOfSub,
@@ -780,7 +793,10 @@ class _LessonDropdownState extends State<_LessonDropdown> {
       onExit: (_) => setState(() => _isHovered = false),
       child: Container(
         height: 40,
-        constraints: const BoxConstraints(minWidth: 200, maxWidth: 360),
+        constraints: BoxConstraints(
+          minWidth: math.min(200.0, MediaQuery.sizeOf(context).width - 48),
+          maxWidth: math.min(360.0, MediaQuery.sizeOf(context).width - 48),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: _isHovered ? const Color(0xFFF8FAFC) : Colors.white,

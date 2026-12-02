@@ -74,12 +74,16 @@ class _AdminHoverButtonState extends State<AdminHoverButton> {
             children: [
               Icon(widget.icon, size: 18, color: currentColor),
               const SizedBox(width: 8),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13.5,
-                  color: currentColor,
+              Flexible(
+                child: Text(
+                  widget.label,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                    color: currentColor,
+                  ),
                 ),
               ),
             ],

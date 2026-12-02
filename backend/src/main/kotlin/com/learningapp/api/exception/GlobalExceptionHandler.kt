@@ -109,6 +109,18 @@ class GlobalExceptionHandler {
     }
 
     /**
+     * Bắt lỗi khi máy chủ AI (RAG Server) chưa khởi động hoặc không thể kết nối.
+     * Trả về HTTP 503 (Service Unavailable).
+     */
+    @ExceptionHandler(AiServiceUnavailableException::class)
+    fun handleAiServiceUnavailable(ex: AiServiceUnavailableException): ResponseEntity<ApiResponse> {
+        val message = ex.message ?: "Máy chủ AI hiện không khả dụng."
+        return ResponseEntity
+            .status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(ApiResponse(success = false, message = message))
+    }
+
+    /**
      * Lưới an toàn cuối cùng: Bắt tất cả các lỗi chưa lường trước khác (ví dụ: NullPointerException, lỗi DB, mất kết nối mạng server).
      * Trả về HTTP 500 (Internal Server Error) và ẩn đi các thông tin nhạy cảm của server.
      */

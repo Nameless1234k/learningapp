@@ -180,7 +180,7 @@ class SubjectService(
      * TỰ ĐỘNG CẬP NHẬT TIẾN ĐỘ BÀI HỌC VÀ TIẾN ĐỘ MÔN HỌC (Zero-click)
      * - Tự động cập nhật tổng số trang PDF vào documents nếu chưa có.
      * - Tính toán % theo: (last_position / total_pages) * 100.
-     * - Khi đạt >= 60s hoặc lướt tới trang cuối -> COMPLETED (100%).
+     * - Khi đạt >= 60s -> COMPLETED (100%).
      */
     fun updateLessonProgress(
         userId: UUID,
@@ -227,10 +227,8 @@ class SubjectService(
         val isAlreadyCompleted = progress.status == "COMPLETED" || progress.progressPercent.toDouble() >= 100.0
         val isReachedThreshold = progress.readingTimeSeconds >= COMPLETION_READING_THRESHOLD_SECONDS || 
                                  request.secondsSpent >= COMPLETION_READING_THRESHOLD_SECONDS
-        val isReachedLastPage = request.totalPages > 0 && 
-                               (request.pageNumber >= request.totalPages || progress.lastPosition >= request.totalPages)
 
-        val shouldMarkCompleted = isAlreadyCompleted || isReachedThreshold || isReachedLastPage
+        val shouldMarkCompleted = isAlreadyCompleted || isReachedThreshold
 
         if (shouldMarkCompleted) {
             progress.status = "COMPLETED"

@@ -65,4 +65,10 @@ object ApiEndpoints {
         const val ATTEMPTS = "/exams/{id}/attempts"
         const val ATTEMPT_REVIEW = "/attempts/{attemptId}/review"
     }
+
+    object Chat {
+        const val BASE = "$BASE_API/chat"
+        const val ASK = "/ask"
+        const val HEALTH = "/health"
+    }
 }

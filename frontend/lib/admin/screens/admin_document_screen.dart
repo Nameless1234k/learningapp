@@ -3,6 +3,7 @@ import '../controllers/admin_document_controller.dart';
 import '../widgets/admin_document_lesson_table.dart';
 import '../widgets/admin_document_subject_table.dart';
 import '../widgets/admin_hover_button.dart';
+import '../widgets/admin_responsive_toolbar.dart';
 import '../widgets/admin_search_bar.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/lesson_dialog.dart';
@@ -190,76 +191,56 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       builder: (context, _) {
         final isLessonTab = _controller.isLessonTab;
 
+        final isCompact = MediaQuery.sizeOf(context).width < 900;
+
         return Container(
           color: const Color(0xFFF3F4F6),
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 16 : 40,
+            vertical: isCompact ? 20 : 32,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 1. Tiêu đề lớn & Phụ đề + Bộ đếm (chuẩn màu & vị trí như Quản trị tài khoản)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Quản trị tài liệu',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E2238),
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Quản lý môn học, danh sách bài học và tài liệu PDF đính kèm',
-                        style: TextStyle(fontSize: 15, color: Color(0xFF64748B)),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    isLessonTab
-                        ? '${_controller.lessons.length} bài học'
-                        : '${_controller.subjects.length} môn học',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+              AdminPageHeader(
+                title: 'Quản trị tài liệu',
+                subtitle: 'Quản lý môn học, danh sách bài học và tài liệu PDF đính kèm',
+                countLabel: isLessonTab
+                    ? '${_controller.lessons.length} bài học'
+                    : '${_controller.subjects.length} môn học',
               ),
               const SizedBox(height: 24),
 
               // 2. Hai SubTab gạch dưới có hiệu ứng hover: Bài học | Môn học
-              Row(
-                children: [
-                  _HoverUnderlineTab(
-                    index: 0,
-                    title: 'Bài học',
-                    icon: Icons.menu_book_outlined,
-                    isSelected: _controller.selectedSubTab == 0,
-                    onTap: () => _onTabChanged(0),
-                  ),
-                  const SizedBox(width: 28),
-                  _HoverUnderlineTab(
-                    index: 1,
-                    title: 'Môn học',
-                    icon: Icons.school_outlined,
-                    isSelected: _controller.selectedSubTab == 1,
-                    onTap: () => _onTabChanged(1),
-                  ),
-                ],
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _HoverUnderlineTab(
+                      index: 0,
+                      title: 'Bài học',
+                      icon: Icons.menu_book_outlined,
+                      isSelected: _controller.selectedSubTab == 0,
+                      onTap: () => _onTabChanged(0),
+                    ),
+                    const SizedBox(width: 28),
+                    _HoverUnderlineTab(
+                      index: 1,
+                      title: 'Môn học',
+                      icon: Icons.school_outlined,
+                      isSelected: _controller.selectedSubTab == 1,
+                      onTap: () => _onTabChanged(1),
+                    ),
+                  ],
+                ),
               ),
               const Divider(height: 1, thickness: 1.5, color: Color(0xFFCBD5E1)),
               const SizedBox(height: 20),
 
-              // 3. Toolbar: Các nút Thêm/Sửa/Xóa + Tìm kiếm thông minh + Dropdown lọc
-              Row(
-                children: [
+              // 3. Toolbar responsive: giữ nguyên vị trí 1 hàng trên màn rộng, tự fit/wrap khi thu phóng
+              AdminResponsiveToolbar(
+                actions: [
                   AdminHoverButton(
                     onTap: _handleAdd,
                     icon: Icons.add,
@@ -270,7 +251,6 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                     borderColor: const Color(0xFF1E2238),
                     hoverBorderColor: const Color(0xFF334155),
                   ),
-                  const SizedBox(width: 10),
                   AdminHoverButton(
                     onTap: _handleEdit,
                     icon: Icons.edit_outlined,
@@ -281,7 +261,6 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                     borderColor: const Color(0xFFCBD5E1),
                     hoverBorderColor: const Color(0xFF94A3B8),
                   ),
-                  const SizedBox(width: 10),
                   AdminHoverButton(
                     onTap: _handleDelete,
                     icon: Icons.delete_outline,
@@ -293,52 +272,33 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                     hoverBorderColor: const Color(0xFFEF4444),
                     hoverTextColor: const Color(0xFFB91C1C),
                   ),
-                  const Spacer(),
-
-                  // Ô Tìm kiếm tái sử dụng AdminSearchBar có Debounce tự động
-                  SizedBox(
-                    width: 320,
-                    child: AdminSearchBar(
-                      controller: _searchController,
-                      hintText: isLessonTab ? 'Tìm kiếm theo tên bài học...' : 'Tìm kiếm theo tên hoặc mã môn học...',
-                      onSearch: (kw) => _controller.reloadCurrentTab(keyword: kw),
-                      onClear: () => _controller.reloadCurrentTab(),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-
-                  // Bộ lọc Môn học (chỉ hiển thị ở Tab Bài học)
-                  if (isLessonTab) ...[
-                    Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: const Color(0xFF94A3B8), width: 1.5),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectFilter)
-                              ? _controller.selectedSubjectFilter
-                              : null,
-                          hint: const Text('Môn học: tất cả', style: TextStyle(fontSize: 14, color: Color(0xFF475569))),
-                          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF475569)),
-                          items: [
-                            const DropdownMenuItem<String>(
-                              value: null,
-                              child: Text('Môn học: tất cả'),
-                            ),
-                            ..._controller.subjects.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))),
-                          ],
-                          onChanged: (val) {
-                            _controller.setSubjectFilter(val, currentKeyword: _searchController.text);
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
+                searchBar: AdminSearchBar(
+                  controller: _searchController,
+                  hintText: isLessonTab ? 'Tìm kiếm theo tên bài học...' : 'Tìm kiếm theo tên hoặc mã môn học...',
+                  onSearch: (kw) => _controller.reloadCurrentTab(keyword: kw),
+                  onClear: () => _controller.reloadCurrentTab(),
+                ),
+                filter: isLessonTab
+                    ? AdminFilterDropdown<String>(
+                        value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectFilter)
+                            ? _controller.selectedSubjectFilter
+                            : null,
+                        hintText: 'Môn học: tất cả',
+                        items: [
+                          const DropdownMenuItem<String>(
+                            value: null,
+                            child: Text('Môn học: tất cả'),
+                          ),
+                          ..._controller.subjects.map(
+                            (s) => DropdownMenuItem(value: s.id, child: Text(s.name)),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          _controller.setSubjectFilter(val, currentKeyword: _searchController.text);
+                        },
+                      )
+                    : null,
               ),
               const SizedBox(height: 20),
 
@@ -367,20 +327,23 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                                 ],
                               ),
                             )
-                          : isLessonTab
-                              ? AdminDocumentLessonTable(
-                                  lessons: _controller.lessons,
-                                  selectedItemIds: _controller.selectedItemIds,
-                                  fileSizesCache: _controller.fileSizesCache,
-                                  onToggleItem: (id) => _controller.toggleItem(id),
-                                  onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
-                                )
-                              : AdminDocumentSubjectTable(
-                                  subjects: _controller.subjects,
-                                  selectedItemIds: _controller.selectedItemIds,
-                                  onToggleItem: (id) => _controller.toggleItem(id),
-                                  onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
-                                ),
+                          : AdminHorizontalScrollTable(
+                              minWidth: 640,
+                              child: isLessonTab
+                                  ? AdminDocumentLessonTable(
+                                      lessons: _controller.lessons,
+                                      selectedItemIds: _controller.selectedItemIds,
+                                      fileSizesCache: _controller.fileSizesCache,
+                                      onToggleItem: (id) => _controller.toggleItem(id),
+                                      onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
+                                    )
+                                  : AdminDocumentSubjectTable(
+                                      subjects: _controller.subjects,
+                                      selectedItemIds: _controller.selectedItemIds,
+                                      onToggleItem: (id) => _controller.toggleItem(id),
+                                      onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
+                                    ),
+                            ),
                 ),
               ),
             ],

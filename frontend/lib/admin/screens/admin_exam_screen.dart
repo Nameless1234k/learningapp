@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/admin_exam_controller.dart';
 import '../widgets/admin_hover_button.dart';
+import '../widgets/admin_responsive_toolbar.dart';
 import '../widgets/admin_search_bar.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import 'admin_exam_form_screen.dart';
@@ -139,45 +140,22 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
         final exams = _controller.exams;
         final isAllSelected = _controller.selectedExamIds.length == exams.length && exams.isNotEmpty;
 
+        final isCompact = MediaQuery.sizeOf(context).width < 900;
+
         return Container(
           color: const Color(0xFFF3F4F6),
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 16 : 40,
+            vertical: isCompact ? 20 : 32,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 1. Header: Tiêu đề + Phụ đề + Bộ đếm số đề thi góc phải (Web 1920 – 16)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Quản trị đề thi',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E2238),
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Đề thi trắc nghiệm và câu hỏi theo từng môn học',
-                        style: TextStyle(fontSize: 15, color: Color(0xFF64748B)),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${_controller.totalExamsCount} đề thi',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+              AdminPageHeader(
+                title: 'Quản trị đề thi',
+                subtitle: 'Đề thi trắc nghiệm và câu hỏi theo từng môn học',
+                countLabel: '${_controller.totalExamsCount} đề thi',
               ),
               const SizedBox(height: 24),
 
@@ -211,10 +189,9 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
               const Divider(height: 1, thickness: 1.5, color: Color(0xFFCBD5E1)),
               const SizedBox(height: 20),
 
-              // 3. Toolbar: Nút Thêm, Sửa, Xóa + Search bar + Filter môn học (Web 1920 – 16)
-              Row(
-                children: [
-                  // Nút Thêm
+              // 3. Toolbar responsive: giữ nguyên vị trí 1 hàng trên màn rộng, tự fit/wrap khi thu phóng
+              AdminResponsiveToolbar(
+                actions: [
                   AdminHoverButton(
                     onTap: _handleAdd,
                     icon: Icons.add,
@@ -225,9 +202,6 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
                     borderColor: const Color(0xFF1E2238),
                     hoverBorderColor: const Color(0xFF334155),
                   ),
-                  const SizedBox(width: 10),
-
-                  // Nút Sửa
                   AdminHoverButton(
                     onTap: _handleEdit,
                     icon: Icons.edit_outlined,
@@ -238,9 +212,6 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
                     borderColor: const Color(0xFFCBD5E1),
                     hoverBorderColor: const Color(0xFF94A3B8),
                   ),
-                  const SizedBox(width: 10),
-
-                  // Nút Xóa (màu đỏ)
                   AdminHoverButton(
                     onTap: _handleDelete,
                     icon: Icons.delete_outline,
@@ -252,53 +223,31 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
                     hoverBorderColor: const Color(0xFFEF4444),
                     hoverTextColor: const Color(0xFFB91C1C),
                   ),
-
-                  const Spacer(),
-
-                  // Ô Tìm kiếm (tái sử dụng AdminSearchBar)
-                  SizedBox(
-                    width: 320,
-                    child: AdminSearchBar(
-                      controller: _searchController,
-                      hintText: 'Tìm kiếm theo môn, đề thi...',
-                      onSearch: (kw) => _controller.reloadExams(keyword: kw),
-                      onClear: () => _controller.reloadExams(),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-
-                  // Bộ lọc môn học
-                  Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0xFF94A3B8), width: 1.5),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String?>(
-                        value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectFilter)
-                            ? _controller.selectedSubjectFilter
-                            : null,
-                        hint: const Text('Môn học: Tất cả', style: TextStyle(fontSize: 14, color: Color(0xFF475569))),
-                        icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF475569)),
-                        items: [
-                          const DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('Môn học: Tất cả'),
-                          ),
-                          ..._controller.subjects.map(
-                            (s) => DropdownMenuItem<String?>(value: s.id, child: Text(s.name)),
-                          ),
-                        ],
-                        onChanged: (val) {
-                          _controller.setSubjectFilter(val, currentKeyword: _searchController.text);
-                        },
-                      ),
-                    ),
-                  ),
                 ],
+                searchBar: AdminSearchBar(
+                  controller: _searchController,
+                  hintText: 'Tìm kiếm theo môn, đề thi...',
+                  onSearch: (kw) => _controller.reloadExams(keyword: kw),
+                  onClear: () => _controller.reloadExams(),
+                ),
+                filter: AdminFilterDropdown<String?>(
+                  value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectFilter)
+                      ? _controller.selectedSubjectFilter
+                      : null,
+                  hintText: 'Môn học: Tất cả',
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Môn học: Tất cả'),
+                    ),
+                    ..._controller.subjects.map(
+                      (s) => DropdownMenuItem<String?>(value: s.id, child: Text(s.name)),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    _controller.setSubjectFilter(val, currentKeyword: _searchController.text);
+                  },
+                ),
               ),
               const SizedBox(height: 20),
 
@@ -334,8 +283,10 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
                                     style: TextStyle(color: Color(0xFF94A3B8), fontSize: 16),
                                   ),
                                 )
-                              : Column(
-                                  children: [
+                              : AdminHorizontalScrollTable(
+                                  minWidth: 640,
+                                  child: Column(
+                                    children: [
                                     // Header bảng
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -498,6 +449,7 @@ class _AdminExamScreenState extends State<AdminExamScreen> {
                                     ),
                                   ],
                                 ),
+                              ),
                 ),
               ),
             ],

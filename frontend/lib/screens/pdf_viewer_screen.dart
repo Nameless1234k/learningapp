@@ -15,8 +15,7 @@ import '../services/user_session.dart';
 // 2. Tự động tạm dừng đồng hồ khi học viên thu nhỏ/ẩn ứng dụng (tránh gian lận thời gian).
 // 3. Tự động nhận diện trang đang đọc qua 'onPageChanged'.
 // 4. Tự động đánh dấu "ĐÃ ĐỌC" (COMPLETED) khi:
-//    - Học viên đọc đủ ngưỡng 60 giây (seconds >= 60), HOẶC
-//    - Học viên lướt tới trang cuối cùng của tài liệu (pageNumber >= totalPages).
+//    - Học viên đọc đủ ngưỡng 60 giây (seconds >= 60).
 // 5. Tự động gửi kết quả tiến độ ngầm về Backend mà không làm gián đoạn việc đọc.
 // 6. Chốt phiên đọc và gửi gói tin tiến độ hoàn tất TRƯỚC KHI đóng màn hình (tránh race condition).
 // =========================================================================================
@@ -118,9 +117,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with WidgetsBindingOb
 
       // TIÊU CHÍ TỰ ĐỘNG ĐÁNH DẤU HOÀN THÀNH CHẠY NGẦM (THRESHOLD = 60 GIÂY)
       final reachedThreshold = totalElapsedSeconds >= PdfViewerScreen.completionThresholdSeconds;
-      final reachedEnd = _totalPages > 0 && _maxPageReached >= _totalPages;
 
-      if (!_isCompleted && (reachedThreshold || reachedEnd)) {
+      if (!_isCompleted && reachedThreshold) {
         _isCompleted = true;
         _autoSync(isCompletedThreshold: true);
 
@@ -129,16 +127,14 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with WidgetsBindingOb
           _hasTriggeredToast = true;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Row(
+              content: const Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.greenAccent, size: 22),
-                  const SizedBox(width: 10),
+                  Icon(Icons.check_circle_rounded, color: Colors.greenAccent, size: 22),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      reachedEnd
-                          ? 'Đã đọc tới trang cuối! Đã tự động đánh dấu hoàn thành.'
-                          : 'Đã hoàn thành bài học! (Đạt ngưỡng 60 giây)',
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13.5),
+                      'Đã hoàn thành bài học! (Đạt ngưỡng 60 giây)',
+                      style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13.5),
                     ),
                   ),
                 ],
@@ -306,12 +302,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with WidgetsBindingOb
                   _totalPages = _pdfViewerController.pageCount;
                   if (details.newPageNumber > _maxPageReached) {
                     _maxPageReached = details.newPageNumber;
-                  }
-
-                  // Tự động hoàn thành nếu lướt tới trang cuối cùng
-                  if (!_isCompleted && _totalPages > 0 && _maxPageReached >= _totalPages) {
-                    _isCompleted = true;
-                    _autoSync(isCompletedThreshold: true);
                   }
                 },
                 onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {

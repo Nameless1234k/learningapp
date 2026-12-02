@@ -11,10 +11,10 @@ import 'package:flutter/foundation.dart';
 // =========================================================================================
 
 class ApiEndpoints {
-  // Tự động nhận diện nền tảng: Nếu chạy Web trên máy tính dùng localhost, nếu Mobile thì dùng IP máy
+  // Tự động nhận diện nền tảng: Nếu chạy Web trên máy tính dùng localhost, nếu Mobile qua cáp USB (adb reverse) dùng 127.0.0.1
   static const String baseUrl = kIsWeb 
       ? 'http://localhost:8080/api' 
-      : 'http://192.168.252.18:8080/api'; 
+      : 'http://127.0.0.1:8080/api'; 
   
   // 1. Phân hệ Xác thực (Authentication)
   static const String loginAPI = '$baseUrl/auth/login';
@@ -61,4 +61,8 @@ class ApiEndpoints {
   static const String practicePlayExamAPI = '$baseUrl/practice/exams'; // + '/{id}/play' | '/{id}/attempts'
   static const String practiceSubmitExamAPI = '$baseUrl/practice/exams'; // + '/{id}/submit'
   static const String practiceAttemptReviewAPI = '$baseUrl/practice/attempts'; // + '/{attemptId}/review'
+
+  // 9. Phân hệ Tra cứu AI (AI Lookup / RAG)
+  static const String chatAskAPI = '$baseUrl/chat/ask';
+  static const String chatHealthAPI = '$baseUrl/chat/health';
 }

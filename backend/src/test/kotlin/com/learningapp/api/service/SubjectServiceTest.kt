@@ -184,8 +184,8 @@ class SubjectServiceTest {
     }
 
     @Test
-    @DisplayName("TC05 - Tự động đánh dấu hoàn thành khi cuộn tới trang cuối")
-    fun testUpdateLessonProgress_ReachedLastPage_Completed() {
+    @DisplayName("TC05 - Lướt tới trang cuối nhưng chưa đủ 60s thì vẫn là IN_PROGRESS")
+    fun testUpdateLessonProgress_ReachedLastPageUnderThreshold_InProgress() {
         val userId = UUID.randomUUID()
         val subjectId = UUID.randomUUID()
         val lessonId = UUID.randomUUID()
@@ -197,7 +197,7 @@ class SubjectServiceTest {
         `when`(lessonRepository.findBySubjectIdOrderByLessonNoAsc(subjectId)).thenReturn(listOf(lesson))
         `when`(userLessonProgressRepository.findByUserId(userId)).thenReturn(emptyList())
 
-        // Cuộn tới trang 15 trên 15 trang
+        // Cuộn tới trang 15 trên 15 trang nhưng mới đọc 10s (< 60s)
         val request = com.learningapp.api.dto.subject.UpdateLessonProgressRequest(
             pageNumber = 15,
             totalPages = 15,
@@ -206,9 +206,9 @@ class SubjectServiceTest {
 
         val response = subjectService.updateLessonProgress(userId, lessonId, request)
 
-        assertTrue(response.isRead)
-        assertEquals("COMPLETED", response.status)
-        assertEquals(100.0, response.progressPercent)
+        assertFalse(response.isRead)
+        assertEquals("IN_PROGRESS", response.status)
+        assertEquals(99.0, response.progressPercent)
     }
 
     @Test

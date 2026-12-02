@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../controllers/admin_user_controller.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/status_confirm_dialog.dart';
 import '../widgets/admin_hover_button.dart';
+import '../widgets/admin_responsive_toolbar.dart';
 import '../widgets/admin_search_bar.dart';
 import '../widgets/admin_notification_dialog.dart';
 import '../../utils/app_toast.dart';
@@ -149,46 +151,29 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
       builder: (context, _) {
         final displayUsers = _controller.filteredUsers;
 
+        final isCompact = MediaQuery.sizeOf(context).width < 900;
+
         return Container(
           color: const Color(0xFFF3F4F6),
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 16 : 40,
+            vertical: isCompact ? 20 : 32,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 1. Tiêu đề & Tổng số lượng tài khoản
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Quản trị tài khoản',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E2238),
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Quản lý tài khoản người dùng',
-                        style: TextStyle(fontSize: 15, color: Color(0xFF64748B)),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${displayUsers.length} tài khoản',
-                    style: const TextStyle(fontSize: 16, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
-                  ),
-                ],
+              AdminPageHeader(
+                title: 'Quản trị tài khoản',
+                subtitle: 'Quản lý tài khoản người dùng',
+                countLabel: '${displayUsers.length} tài khoản',
               ),
               const SizedBox(height: 24),
 
-              // 2. Action Toolbar: Tạm khóa | Kích hoạt | Xóa | Thông báo
-              Row(
+              // 2. Action Toolbar: Tạm khóa | Kích hoạt | Xóa | Thông báo (Wrap tự xuống hàng khi thu hẹp/phóng to)
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
                 children: [
                   AdminHoverButton(
                     onTap: _handleLockAction,
@@ -200,7 +185,6 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                     borderColor: const Color(0xFFCBD5E1),
                     hoverBorderColor: const Color(0xFF94A3B8),
                   ),
-                  const SizedBox(width: 10),
                   AdminHoverButton(
                     onTap: _handleActivateAction,
                     icon: Icons.check_circle_outline,
@@ -212,7 +196,6 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                     hoverBorderColor: const Color(0xFF86EFAC),
                     hoverTextColor: const Color(0xFF15803D),
                   ),
-                  const SizedBox(width: 10),
                   AdminHoverButton(
                     onTap: _handleDeleteAction,
                     icon: Icons.delete_outline,
@@ -224,7 +207,6 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                     hoverBorderColor: const Color(0xFFEF4444),
                     hoverTextColor: const Color(0xFFB91C1C),
                   ),
-                  const SizedBox(width: 10),
                   AdminHoverButton(
                     onTap: _handleNotificationAction,
                     icon: Icons.notifications_active_outlined,
@@ -240,31 +222,26 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 3. Thanh Tìm kiếm & Dropdown lọc Role
-              Row(
-                children: [
-                  SizedBox(
-                    width: 380,
-                    child: AdminSearchBar(
-                      controller: _searchController,
-                      hintText: 'Tìm kiếm theo tên, email...',
-                      onSearch: (kw) => _controller.loadUsers(keyword: kw),
-                      onClear: () => _controller.loadUsers(),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0xFF94A3B8), width: 1.5),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
+              // 3. Thanh Tìm kiếm & Dropdown lọc Role (tự co giãn/xuống hàng khi phóng to thu nhỏ)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final searchW = math.min(380.0, constraints.maxWidth);
+                  return Wrap(
+                    spacing: 16,
+                    runSpacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: searchW,
+                        child: AdminSearchBar(
+                          controller: _searchController,
+                          hintText: 'Tìm kiếm theo tên, email...',
+                          onSearch: (kw) => _controller.loadUsers(keyword: kw),
+                          onClear: () => _controller.loadUsers(),
+                        ),
+                      ),
+                      AdminFilterDropdown<String>(
                         value: _controller.selectedRoleFilter,
-                        icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF475569)),
                         items: const [
                           DropdownMenuItem(value: 'Tất cả', child: Text('Tất cả')),
                           DropdownMenuItem(value: 'User', child: Text('User')),
@@ -274,9 +251,9 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                           if (val != null) _controller.setRoleFilter(val);
                         },
                       ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 20),
 
@@ -312,8 +289,10 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                                     style: TextStyle(color: Color(0xFF94A3B8), fontSize: 16),
                                   ),
                                 )
-                              : Column(
-                                  children: [
+                              : AdminHorizontalScrollTable(
+                                  minWidth: 740,
+                                  child: Column(
+                                    children: [
                                     // Header bảng
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -498,6 +477,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                                     ),
                                   ],
                                 ),
+                              ),
                 ),
               ),
             ],

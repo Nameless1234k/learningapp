@@ -33,25 +33,62 @@ class _AdminLayoutState extends State<AdminLayout> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF3F4F6),
-      body: Row(
-        children: [
-          // Sidebar menu bên trái (chuẩn theo ảnh Web 1920)
-          AdminSidebar(
-            selectedIndex: _currentTabIndex,
-            onSelectTab: (index) {
-              setState(() => _currentTabIndex = index);
-            },
-            onLogout: _logout,
-          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 900;
 
-          // Nội dung màn hình tương ứng bên phải
-          Expanded(
-            child: _screens[_currentTabIndex],
+        if (isCompact) {
+          return Scaffold(
+            backgroundColor: const Color(0xFFF3F4F6),
+            appBar: AppBar(
+              backgroundColor: const Color(0xFFECEEF1),
+              foregroundColor: const Color(0xFF1E2238),
+              elevation: 0,
+              title: const Text(
+                'App learning — Admin',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1.5),
+                child: Container(height: 1.5, color: const Color(0xFFCBD5E1)),
+              ),
+            ),
+            drawer: Drawer(
+              width: 280,
+              child: AdminSidebar(
+                selectedIndex: _currentTabIndex,
+                onSelectTab: (index) {
+                  setState(() => _currentTabIndex = index);
+                  Navigator.of(context).pop();
+                },
+                onLogout: _logout,
+              ),
+            ),
+            body: _screens[_currentTabIndex],
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF3F4F6),
+          body: Row(
+            children: [
+              // Sidebar menu bên trái (chuẩn theo ảnh Web 1920)
+              AdminSidebar(
+                selectedIndex: _currentTabIndex,
+                onSelectTab: (index) {
+                  setState(() => _currentTabIndex = index);
+                },
+                onLogout: _logout,
+              ),
+
+              // Nội dung màn hình tương ứng bên phải
+              Expanded(
+                child: _screens[_currentTabIndex],
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

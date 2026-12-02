@@ -186,6 +186,7 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
 class CustomTabScrollPhysics extends ScrollPhysics {
   /// 1. TỐC ĐỘ VUỐT NHANH TỐI THIỂU (pixels/giây):
   /// - Khi quẹt tay nhanh (vận tốc > minFlingVelocity), kích hoạt đổi tab ngay
+  @override
   final double minFlingVelocity;
 
   /// 2. ĐỘ DÀI QUÃNG ĐƯỜNG KÉO TỐI THIỂU (0.4 = 40% màn hình):

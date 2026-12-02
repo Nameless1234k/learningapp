@@ -12,11 +12,12 @@ void main() {
     );
 
     expect(find.text('Tra cứu'), findsOneWidget);
-    expect(find.text('Tính năng Tra cứu'), findsOneWidget);
-    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+    expect(find.text('Hỏi đáp có trích dẫn'), findsOneWidget);
+    expect(find.text('Hỏi bất cứ điều gì về lý luận'), findsOneWidget);
+    expect(find.byIcon(Icons.auto_awesome_outlined), findsOneWidget);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, const Color(0xFFF5F7FA));
+    expect(scaffold.backgroundColor, const Color(0xFFFDFCF9));
   });
 
   testWidgets('SearchScreen renders properly in Dark Mode', (WidgetTester tester) async {
@@ -29,16 +30,14 @@ void main() {
     );
 
     expect(find.text('Tra cứu'), findsOneWidget);
-    expect(find.text('Tính năng Tra cứu'), findsOneWidget);
-    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+    expect(find.text('Hỏi đáp có trích dẫn'), findsOneWidget);
+    expect(find.text('Hỏi bất cứ điều gì về lý luận'), findsOneWidget);
+    expect(find.byIcon(Icons.auto_awesome_outlined), findsOneWidget);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
     expect(scaffold.backgroundColor, const Color(0xFF0F172A));
 
     final titleText = tester.widget<Text>(find.text('Tra cứu'));
     expect(titleText.style?.color, const Color(0xFFF8FAFC));
-
-    final iconWidget = tester.widget<Icon>(find.byIcon(Icons.search_rounded));
-    expect(iconWidget.color, const Color(0xFF38BDF8));
   });
 }

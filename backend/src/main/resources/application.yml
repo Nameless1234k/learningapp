@@ -9,7 +9,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/app
     username: postgres
-    password: abc123!@# # Replace with actual password
+    password: 123456 # Replace with actual password
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -35,3 +35,6 @@ app:
     jwt:
       secret: "ThisIsAVerySecretKeyForJwtAuthenticationThatShouldBeLongEnough256bits!"
       expiration: 86400000 # 1 day in milliseconds
+  rag:
+    base-url: ${RAG_BASE_URL:http://10.10.10.2:8000}
+    timeout-seconds: 120

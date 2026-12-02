@@ -159,8 +159,8 @@ void main() {
       final bottomBar = tester.widget<AppBottomNavBar>(find.byType(AppBottomNavBar));
       expect(bottomBar.currentIndex, 1);
 
-      // 2. Lướt từ trái sang phải -> Chuyển quay lại Tab 0 (Trang chủ)
-      await tester.flingFrom(const Offset(100, 500), const Offset(500, 0), 1000);
+      // 2. Lướt từ trái sang phải (trên vùng nội dung) -> Chuyển quay lại Tab 0 (Trang chủ)
+      await tester.flingFrom(const Offset(100, 300), const Offset(500, 0), 1000);
       await tester.pumpAndSettle();
 
       final bottomBarBack = tester.widget<AppBottomNavBar>(find.byType(AppBottomNavBar));

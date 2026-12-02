@@ -17,3 +17,6 @@ app:
     jwt:
       secret: "ThisIsAVerySecretKeyForJwtAuthenticationThatShouldBeLongEnough256bits!"
       expiration: 86400000 # 1 day in milliseconds
+  rag:
+    base-url: http://127.0.0.1:8000
+    timeout-seconds: 10
