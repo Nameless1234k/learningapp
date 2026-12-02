@@ -31,9 +31,12 @@ import org.springframework.http.HttpStatus
 @ExtendWith(MockitoExtension::class)
 class AuthControllerTest {
 
-    // [MOCK SERVICE]: Giả lập AuthService để Controller không phụ thuộc vào logic thực tế
+    // [MOCK SERVICE]: Giả lập AuthService và JwtUtil để Controller không phụ thuộc vào logic thực tế
     @Mock
     private lateinit var authService: AuthService
+
+    @Mock
+    private lateinit var jwtUtil: com.learningapp.api.util.JwtUtil
 
     // [@InjectMocks]: Tự động đưa mock AuthService vào AuthController
     @InjectMocks
@@ -58,21 +61,17 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("TC02 - Endpoint Register trả về HTTP 400 khi Service báo lỗi")
-    fun testRegister_Failure_ReturnsBadRequest() {
+    @DisplayName("TC02 - Endpoint Register ném IllegalArgumentException khi Service báo lỗi để GlobalExceptionHandler bắt")
+    fun testRegister_Failure_ThrowsException() {
         val request = RegisterRequest("Van A", "Nguyen", "duplicate@example.com", null, "12345678")
 
         // Giả lập Service quăng ngoại lệ do trùng email
         `when`(authService.register(request)).thenThrow(IllegalArgumentException("Email này đã được sử dụng!"))
 
-        val result = authController.register(request)
-
-        // Kiểm tra mã trạng thái HTTP là 400 (Bad Request)
-        assertEquals(HttpStatus.BAD_REQUEST, result.statusCode)
-        assertTrue(result.body is ApiResponse)
-        val body = result.body as ApiResponse
-        assertFalse(body.success)
-        assertEquals("Email này đã được sử dụng!", body.message)
+        val ex = org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
+            authController.register(request)
+        }
+        assertEquals("Email này đã được sử dụng!", ex.message)
     }
 
     @Test
@@ -90,18 +89,16 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("TC04 - Endpoint Login trả về HTTP 400 khi sai tài khoản hoặc mật khẩu")
-    fun testLogin_Failure_ReturnsBadRequest() {
+    @DisplayName("TC04 - Endpoint Login ném IllegalArgumentException khi sai mật khẩu để GlobalExceptionHandler bắt")
+    fun testLogin_Failure_ThrowsException() {
         val request = LoginRequest("test@example.com", "wrong_pass")
 
         `when`(authService.login(request)).thenThrow(IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!"))
 
-        val result = authController.login(request)
-
-        assertEquals(HttpStatus.BAD_REQUEST, result.statusCode)
-        val body = result.body as ApiResponse
-        assertFalse(body.success)
-        assertEquals("Tài khoản hoặc mật khẩu không chính xác!", body.message)
+        val ex = org.junit.jupiter.api.assertThrows<IllegalArgumentException> {
+            authController.login(request)
+        }
+        assertEquals("Tài khoản hoặc mật khẩu không chính xác!", ex.message)
     }
 
     @Test

@@ -52,7 +52,7 @@ class ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFEFEF),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
@@ -102,6 +102,10 @@ class ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               CustomTextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                hintText: 'VD: username@gmail.com',
+                prefixIcon: Icons.email_outlined,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _sendOtp(),
               ),
               
               const SizedBox(height: 16),

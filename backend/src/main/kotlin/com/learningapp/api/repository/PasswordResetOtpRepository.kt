@@ -2,6 +2,9 @@ package com.learningapp.api.repository
 
 import com.learningapp.api.entity.PasswordResetOtp
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 /**
@@ -18,4 +21,8 @@ import java.util.UUID
 interface PasswordResetOtpRepository : JpaRepository<PasswordResetOtp, UUID> {
     // Lấy danh sách các mã OTP của người dùng theo userId, sắp xếp giảm dần theo thời gian tạo
     fun findByUserIdOrderByCreatedAtDesc(userId: UUID): List<PasswordResetOtp>
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM PasswordResetOtp o WHERE o.userId IN :userIds")
+    fun deleteByUserIdIn(@Param("userIds") userIds: Collection<UUID>)
 }

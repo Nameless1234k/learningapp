@@ -1,6 +1,7 @@
 package com.learningapp.api.exception
 
 import com.learningapp.api.dto.ApiResponse
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -8,11 +9,10 @@ import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /**
  * =========================================================================================
- * [GIẢI THÍCH CHO NGƯỜI HỌC CÓ NỀN TẢNG JAVA / PYTHON]:
- *
  * 1. @RestControllerAdvice là gì?
  *    - Trong Spring Boot (Java), đây là một "Bộ đón bắt ngoại lệ tập trung" (Global Exception Handler).
  *    - Hoạt động giống như việc bạn bọc toàn bộ các route trong một khối "try...except" lớn trong Python Flask/FastAPI.
@@ -70,6 +70,54 @@ class GlobalExceptionHandler {
         return ResponseEntity
             .status(HttpStatus.METHOD_NOT_ALLOWED)
             .body(ApiResponse(success = false, message = "Phương thức HTTP không được hỗ trợ: ${ex.method}"))
+    }
+
+    /**
+     * Bắt lỗi vi phạm ràng buộc cơ sở dữ liệu (ví dụ: trùng khóa unique key, vi phạm foreign key).
+     * Trả về HTTP 400 (Bad Request) kèm thông điệp rõ ràng, tránh trả về 500.
+     */
+    @ExceptionHandler(DataIntegrityViolationException::class)
+    fun handleDataIntegrityViolation(ex: DataIntegrityViolationException): ResponseEntity<ApiResponse> {
+        val rootCause = ex.rootCause?.message ?: ex.message ?: ""
+        println("[SERVER DB CONSTRAINT LOG]: $rootCause")
+
+        val message = when {
+            rootCause.contains("uq_lessons_subject_no", ignoreCase = true) ->
+                "Số thứ tự bài học này đã được sử dụng trong môn học! Vui lòng chọn số khác."
+            rootCause.contains("uq_quiz_question_order", ignoreCase = true) ->
+                "Thứ tự câu hỏi trong đề thi bị trùng lặp!"
+            rootCause.contains("duplicate key", ignoreCase = true) ->
+                "Dữ liệu gửi lên đã tồn tại trong hệ thống (trùng lặp dữ liệu)!"
+            rootCause.contains("violates foreign key", ignoreCase = true) ->
+                "Không thể thực hiện thao tác do dữ liệu đang được liên kết với đối tượng khác!"
+            else -> "Thao tác cơ sở dữ liệu không hợp lệ hoặc vi phạm ràng buộc dữ liệu."
+        }
+
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse(success = false, message = message))
+    }
+
+    /**
+     * Bắt lỗi khi không tìm thấy endpoint hoặc tài nguyên tĩnh (HTTP 404 Not Found).
+     */
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun handleNoResourceFound(ex: NoResourceFoundException): ResponseEntity<ApiResponse> {
+        return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(ApiResponse(success = false, message = "Không tìm thấy đường dẫn hoặc tài nguyên: /${ex.resourcePath}"))
+    }
+
+    /**
+     * Bắt lỗi khi máy chủ AI (RAG Server) chưa khởi động hoặc không thể kết nối.
+     * Trả về HTTP 503 (Service Unavailable).
+     */
+    @ExceptionHandler(AiServiceUnavailableException::class)
+    fun handleAiServiceUnavailable(ex: AiServiceUnavailableException): ResponseEntity<ApiResponse> {
+        val message = ex.message ?: "Máy chủ AI hiện không khả dụng."
+        return ResponseEntity
+            .status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(ApiResponse(success = false, message = message))
     }
 
     /**

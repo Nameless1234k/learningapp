@@ -4,6 +4,7 @@ import com.learningapp.api.constant.ApiEndpoints
 import com.learningapp.api.dto.ApiResponse
 import com.learningapp.api.dto.auth.*
 import com.learningapp.api.service.AuthService
+import com.learningapp.api.util.JwtUtil
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
@@ -34,7 +35,10 @@ import org.springframework.web.bind.annotation.*
 @RestController
 @RequestMapping(ApiEndpoints.Auth.BASE)
 @CrossOrigin(origins = ["*"])
-class AuthController(private val authService: AuthService) {
+class AuthController(
+    private val authService: AuthService,
+    private val jwtUtil: JwtUtil
+) {
 
     /**
      * API ĐĂNG KÝ TÀI KHOẢN MỚI
@@ -44,83 +48,30 @@ class AuthController(private val authService: AuthService) {
      * @return: ResponseEntity chứa dữ liệu AuthResponse (nếu thành công) hoặc ApiResponse lỗi (nếu thất bại)
      */
     @PostMapping(ApiEndpoints.Auth.REGISTER)
-    fun register(@RequestBody request: RegisterRequest): ResponseEntity<*> {
-        return try {
-            // Gọi tầng Service để xử lý nghiệp vụ băm mật khẩu và lưu vào Database
-            val response = authService.register(request)
-            // Trả về HTTP 200 OK kèm Token đăng nhập
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            // Nếu có lỗi (ví dụ trùng email), trả về HTTP 400 Bad Request kèm thông báo
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi đăng ký"))
-        }
-    }
+    fun register(@RequestBody request: RegisterRequest) = ResponseEntity.ok(authService.register(request))
 
-    /**
-     * API ĐĂNG NHẬP
-     * Đường dẫn: POST /api/auth/login
-     *
-     * @param request: Chứa email và mật khẩu người dùng nhập
-     */
     @PostMapping(ApiEndpoints.Auth.LOGIN)
-    fun login(@RequestBody request: LoginRequest): ResponseEntity<*> {
-        return try {
-            // Kiểm tra mật khẩu khớp BCrypt và sinh JWT Token
-            val response = authService.login(request)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi đăng nhập"))
-        }
-    }
+    fun login(@RequestBody request: LoginRequest) = ResponseEntity.ok(authService.login(request))
 
-    /**
-     * API YÊU CẦU GỬI MÃ OTP QUÊN MẬT KHẨU
-     * Đường dẫn: POST /api/auth/forgot-password
-     *
-     * @param request: Chứa email cần khôi phục
-     */
     @PostMapping(ApiEndpoints.Auth.FORGOT_PASSWORD)
-    fun forgotPassword(@RequestBody request: ForgotPasswordRequest): ResponseEntity<ApiResponse> {
-        return try {
-            // Sinh mã OTP 6 số, lưu vào bảng password_reset_otps và gửi email
-            val response = authService.forgotPassword(request)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi gửi OTP"))
-        }
-    }
+    fun forgotPassword(@RequestBody request: ForgotPasswordRequest): ResponseEntity<ApiResponse> =
+        ResponseEntity.ok(authService.forgotPassword(request))
 
-    /**
-     * API XÁC THỰC MÃ OTP
-     * Đường dẫn: POST /api/auth/verify-otp
-     *
-     * @param request: Chứa email và chuỗi mã 6 chữ số người dùng nhập
-     */
     @PostMapping(ApiEndpoints.Auth.VERIFY_OTP)
-    fun verifyOtp(@RequestBody request: VerifyOtpRequest): ResponseEntity<ApiResponse> {
-        return try {
-            // Kiểm tra mã OTP còn hạn không, đúng mã không và đánh dấu đã sử dụng (isUsed = true)
-            val response = authService.verifyOtp(request)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi xác thực OTP"))
-        }
-    }
+    fun verifyOtp(@RequestBody request: VerifyOtpRequest): ResponseEntity<ApiResponse> =
+        ResponseEntity.ok(authService.verifyOtp(request))
 
-    /**
-     * API ĐẶT LẠI MẬT KHẨU MỚI
-     * Đường dẫn: POST /api/auth/reset-password
-     *
-     * @param request: Chứa email và mật khẩu mới
-     */
     @PostMapping(ApiEndpoints.Auth.RESET_PASSWORD)
-    fun resetPassword(@RequestBody request: ResetPasswordRequest): ResponseEntity<ApiResponse> {
-        return try {
-            // Kiểm tra xem user này đã xác thực OTP thành công gần đây chưa, sau đó băm mật khẩu mới
-            val response = authService.resetPassword(request)
-            ResponseEntity.ok(response)
-        } catch (e: Exception) {
-            ResponseEntity.badRequest().body(ApiResponse(false, e.message ?: "Lỗi đổi mật khẩu"))
+    fun resetPassword(@RequestBody request: ResetPasswordRequest): ResponseEntity<ApiResponse> =
+        ResponseEntity.ok(authService.resetPassword(request))
+
+    @GetMapping(ApiEndpoints.Auth.VALIDATE_TOKEN)
+    fun validateToken(@RequestHeader(value = "Authorization", required = false) authHeader: String?): ResponseEntity<*> {
+        val token = authHeader?.removePrefix("Bearer ")?.trim()
+        if (token.isNullOrEmpty() || !jwtUtil.validateToken(token)) {
+            return ResponseEntity.status(401).body(ApiResponse(false, "Phiên đăng nhập đã hết hạn hoặc máy chủ đã khởi động lại!"))
         }
+        val email = jwtUtil.extractEmail(token)
+        return ResponseEntity.ok(mapOf("valid" to true, "email" to email))
     }
 }

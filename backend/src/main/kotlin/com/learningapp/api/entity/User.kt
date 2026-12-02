@@ -44,7 +44,7 @@ data class User(
 
     // Cột số điện thoại (có dấu ? nghĩa là nullable: cho phép để trống/null)
     @Column(name = "phone", length = 20)
-    var phone: String?,
+    var phone: String? = null,
 
     // Cột mật khẩu đã băm (BCrypt Hash), tuyệt đối không lưu mật khẩu gốc
     @Column(name = "password_hash", nullable = false)
@@ -53,6 +53,10 @@ data class User(
     // Trạng thái tài khoản: true = đang hoạt động, false = bị khóa
     @Column(name = "is_active", nullable = false)
     var isActive: Boolean = true,
+
+    // Vai trò tài khoản: "USER" hoặc "ADMIN" (mặc định là "USER")
+    @Column(name = "role", nullable = false, length = 10)
+    var role: String = "USER",
 
     // Thời điểm tạo tài khoản (updatable = false: không cho phép cập nhật sau khi tạo)
     @Column(name = "created_at", nullable = false, updatable = false)
