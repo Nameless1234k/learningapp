@@ -43,3 +43,10 @@ HELP.md
 # Uploads
 uploads/
 backend/uploads/
+
+# Python / AI
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+qdrant_storage/

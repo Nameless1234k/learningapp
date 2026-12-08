@@ -27,8 +27,9 @@ flowchart LR
 - **Frontend (`frontend/`)**:
   - Flutter (Dart SDK `^3.13.2`), MVC architecture (`models/`, `services/`, `controllers/`, `screens/`, `widgets/`, `admin/`)
   - Key packages: `http` (`^1.6.0`), `syncfusion_flutter_pdfviewer` (`^35.1.39`), `file_picker` (`^13.1.0`), `shared_preferences` (`^2.5.6`)
-- **AI Lookup Service (External RAG Server)**:
-  - External FastAPI service on port `8000` (default `http://10.10.10.2:8000` or `RAG_BASE_URL` env var), backed by Qdrant vector search and Ollama (`bge-m3` + `llama3.1:8b`), proxied by Spring Boot via `/api/chat/health` and `/api/chat/ask`.
+- **AI Lookup Service (`AI/`)**:
+  - Python `3.12.7`, FastAPI `0.141.1`, Uvicorn `0.52.4`, Pydantic `2.13.5`, PyMuPDF `1.28.2`, `qdrant-client` `1.19.0`, `requests` `2.34.2`
+  - Serves on port `8000` (backend targets `RAG_BASE_URL` env var or defaults to `http://10.10.10.2:8000`), backed by Qdrant (`tai_lieu_pdf`, 1024-d Cosine) and Ollama (`bge-m3` + `llama3.1:8b`), proxied by Spring Boot via `/api/chat/health` and `/api/chat/ask`. See [AI/README.md](AI/README.md) for full setup and run order.
 
 ---
 
@@ -79,6 +80,14 @@ flowchart LR
 
 ```text
 learningapp/
+├── AI/                                       # Local RAG AI Server (FastAPI + Qdrant + Ollama)
+│   ├── README.md                             # Qdrant/Ollama setup, configs & step-by-step run guide
+│   ├── requirements.txt                      # Pinned Python 3.12.7 dependencies
+│   ├── create_vector_database.py             # Step 1: Create Qdrant collection (tai_lieu_pdf)
+│   ├── pipeline_preprocess.py                # Step 2: Parse, clean, chunk & embed PDFs into Qdrant
+│   ├── test_retrieval.py                     # Step 3: Verify Qdrant semantic search
+│   ├── test_RAG.py                           # Step 4: Verify end-to-end RAG with llama3.1:8b
+│   └── main.py                               # Step 5: FastAPI REST server (:8000)
 ├── app.sql                                   # PostgreSQL schema (14 tables, indexes, triggers)
 ├── README.md
 ├── backend/                                  # Spring Boot (Kotlin) REST API
@@ -138,7 +147,7 @@ learningapp/
 - **JDK 21** and **PostgreSQL**
 - **Flutter SDK** (Dart `^3.13.2`)
 - **Android SDK Platform-Tools (`adb`)** (for USB Android deployment)
-- *(Optional for AI Lookup)* **RAG AI Server** running FastAPI on port `8000`
+- *(Optional for AI Lookup)* **Python `3.12.7`**, **Qdrant** (`localhost:6333`), and **Ollama** (`bge-m3` + `llama3.1:8b`) for the RAG AI Server (`AI/`)
 
 ### 1. Database & Backend Configuration
 1. Create a PostgreSQL database named `app` and initialize the schema using `app.sql`.
@@ -189,6 +198,14 @@ cd frontend
 flutter pub get
 .\web.bat
 # Or: flutter run -t lib/main_admin.dart -d chrome --web-port 4000
+```
+
+### 5. *(Optional)* Run AI RAG Server (`AI/`)
+See [AI/README.md](AI/README.md) for full Qdrant installation, Ollama model setup (`bge-m3`, `llama3.1:8b`), configuration details, and the step-by-step script execution order (`create_vector_database.py` -> `pipeline_preprocess.py` -> `test_retrieval.py` -> `test_RAG.py` -> `main.py`).
+```powershell
+cd AI
+pip install -r requirements.txt
+python main.py
 ```
 
 ---
