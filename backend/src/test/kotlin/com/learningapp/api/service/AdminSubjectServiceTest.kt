@@ -37,6 +37,9 @@ class AdminSubjectServiceTest {
     @Mock
     private lateinit var documentRepository: DocumentRepository
 
+    @Mock
+    private lateinit var systemLogService: SystemLogService
+
     @InjectMocks
     private lateinit var adminSubjectService: AdminSubjectService
 

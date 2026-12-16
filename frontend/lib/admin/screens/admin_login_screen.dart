@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../lecturer/screens/lecturer_layout.dart';
+import '../../services/user_session.dart';
 import '../controllers/admin_auth_controller.dart';
 import 'admin_layout.dart';
 
@@ -42,8 +44,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     if (!mounted) return;
 
     if (error == null) {
+      final Widget targetScreen = UserSession.isAdmin
+          ? const AdminLayout()
+          : const LecturerLayout();
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const AdminLayout()),
+        MaterialPageRoute(builder: (_) => targetScreen),
       );
     } else {
       setState(() {
@@ -135,7 +140,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         ),
                         const SizedBox(height: 18),
                         const Text(
-                          'ĐĂNG NHẬP QUẢN TRỊ',
+                          'ĐĂNG NHẬP HỆ THỐNG',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -145,7 +150,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Hệ thống quản lý nội bộ dành riêng cho Quản trị viên',
+                          'Cổng Quản trị viên & Giảng viên',
                           style: TextStyle(fontSize: 13.5, color: Color(0xFF64748B)),
                         ),
                       ],
@@ -190,8 +195,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
-                              labelText: 'Email Quản trị viên *',
-                              hintText: 'admin@gmail.com',
+                              labelText: 'Email đăng nhập *',
+                              hintText: 'email@gmail.com',
                               prefixIcon: const Icon(Icons.email_outlined, color: primaryColor),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                               enabledBorder: OutlineInputBorder(
@@ -274,7 +279,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
                                     )
                                   : const Text(
-                                      'ĐĂNG NHẬP VÀO TRANG QUẢN TRỊ',
+                                      'ĐĂNG NHẬP',
                                       style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.bold,

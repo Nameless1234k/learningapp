@@ -62,7 +62,7 @@ class HttpRagClient(
             throw ex
         } catch (ex: RestClientException) {
             throw AiServiceUnavailableException(
-                "Không thể kết nối tới máy chủ AI ($normalizedBaseUrl). Vui lòng kiểm tra dây mạng RJ45 và FastAPI trên máy AI.",
+                "Không thể kết nối tới máy chủ AI ($normalizedBaseUrl).",
                 ex
             )
         }

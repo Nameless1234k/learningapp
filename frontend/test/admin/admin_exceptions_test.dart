@@ -202,7 +202,7 @@ void main() {
                     context,
                     initialLesson: existingLesson,
                     subjects: [],
-                    onSave: ({required title, required subjectId, required lessonNo, fileBytes, fileName, removeFile = false}) async {},
+                    onSave: ({required title, required subjectId, required lessonNo, selectedDocumentId, fileBytes, fileName, removeFile = false}) async {},
                   );
                 },
                 child: const Text('Open Edit Lesson Dialog'),
@@ -270,7 +270,7 @@ void main() {
                   LessonDialog.show(
                     context,
                     subjects: [],
-                    onSave: ({required title, required subjectId, required lessonNo, fileBytes, fileName, removeFile = false}) async {},
+                    onSave: ({required title, required subjectId, required lessonNo, selectedDocumentId, fileBytes, fileName, removeFile = false}) async {},
                   );
                 },
                 child: const Text('Open Lesson Dialog'),

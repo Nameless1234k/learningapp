@@ -1,9 +1,11 @@
 package com.learningapp.api.controller
 
 import com.learningapp.api.dto.ApiResponse
+import com.learningapp.api.dto.admin.AdminCreateUserRequest
 import com.learningapp.api.dto.admin.AdminUserDTO
 import com.learningapp.api.dto.admin.BulkDeleteRequest
 import com.learningapp.api.dto.admin.BulkUserStatusRequest
+import com.learningapp.api.dto.admin.UpdateUserRoleRequest
 import com.learningapp.api.dto.admin.UpdateUserStatusRequest
 import com.learningapp.api.service.AdminUserService
 import org.junit.jupiter.api.Assertions.*
@@ -111,5 +113,30 @@ class AdminUserControllerTest {
 
         assertEquals(HttpStatus.OK, response.statusCode)
         assertTrue(response.body!!.success)
+    }
+
+    @Test
+    @DisplayName("TC07 - Endpoint tạo tài khoản Giảng viên trả về HTTP 200")
+    fun testCreateUser_Success() {
+        val req = AdminCreateUserRequest("Vien", "Giang", "gv@gmail.com", "0909111222", "Pass@123", "Pass@123", "LECTURER")
+        val lecturer = sampleUser.copy(email = "gv@gmail.com", role = "LECTURER")
+        `when`(adminUserService.createUser(req)).thenReturn(lecturer)
+
+        val response = adminUserController.createUser(req)
+
+        assertEquals(HttpStatus.OK, response.statusCode)
+        assertEquals("LECTURER", response.body!!.role)
+    }
+
+    @Test
+    @DisplayName("TC08 - Endpoint cập nhật vai trò người dùng trả về HTTP 200")
+    fun testUpdateUserRole_Success() {
+        val updated = sampleUser.copy(role = "LECTURER")
+        `when`(adminUserService.updateUserRole(sampleUser.id, "LECTURER")).thenReturn(updated)
+
+        val response = adminUserController.updateUserRole(sampleUser.id, UpdateUserRoleRequest("LECTURER"))
+
+        assertEquals(HttpStatus.OK, response.statusCode)
+        assertEquals("LECTURER", response.body!!.role)
     }
 }

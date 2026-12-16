@@ -38,7 +38,8 @@ class AuthService(
     private val otpRepository: PasswordResetOtpRepository,
     private val passwordEncoder: PasswordEncoder,
     private val jwtUtil: JwtUtil,
-    private val mailSender: JavaMailSender
+    private val mailSender: JavaMailSender,
+    private val systemLogService: SystemLogService
 ) {
 
     /**
@@ -82,6 +83,16 @@ class AuthService(
         // Lưu vào cơ sở dữ liệu qua UserRepository
         val savedUser = userRepository.save(newUser)
 
+        systemLogService?.recordLog(
+            module = "AUTH",
+            action = "REGISTER",
+            description = "Tài khoản mới đã đăng ký: ${savedUser.email}",
+            targetType = "USER",
+            targetId = savedUser.id,
+            targetLabel = savedUser.email,
+            actorOverride = savedUser
+        )
+
         // 5. Tạo chuỗi mã JWT Token từ email
         val token = jwtUtil.generateToken(savedUser.email)
 
@@ -104,22 +115,65 @@ class AuthService(
      * 4. Sinh token JWT và trả về thông tin người dùng.
      */
     fun login(request: LoginRequest): AuthResponse {
+        val trimmedEmail = request.email.trim()
         // Toán tử elvis ?: trong Kotlin: nếu vế trái null thì thực hiện vế phải (giống 'if not user: raise ...')
-        val user = userRepository.findByEmail(request.email.trim())
-            ?: throw IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!")
+        val user = userRepository.findByEmail(trimmedEmail)
+        if (user == null) {
+            systemLogService?.recordLog(
+                module = "AUTH",
+                action = "LOGIN",
+                description = "Đăng nhập thất bại: Không tìm thấy tài khoản $trimmedEmail",
+                targetType = "USER",
+                targetLabel = trimmedEmail,
+                status = "FAILED",
+                actorEmailOverride = trimmedEmail,
+                actorRoleOverride = "UNKNOWN"
+            )
+            throw IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!")
+        }
 
         // Kiểm tra trạng thái tài khoản: nếu đã bị admin khóa (is_active = false)
         if (!user.isActive) {
+            systemLogService?.recordLog(
+                module = "AUTH",
+                action = "LOGIN",
+                description = "Đăng nhập bị từ chối do tài khoản đã bị khóa: ${user.email}",
+                targetType = "USER",
+                targetId = user.id,
+                targetLabel = user.email,
+                status = "FAILED",
+                actorOverride = user
+            )
             throw IllegalArgumentException("tài khoản của bạn đã bị khóa vui lòng liên hệ với admin để biết rõ chi tiết")
         }
 
         // Kiểm tra mật khẩu (hàm matches tự động băm mật khẩu nhập vào và so với hash trong DB)
         if (!passwordEncoder.matches(request.password, user.passwordHash)) {
+            systemLogService?.recordLog(
+                module = "AUTH",
+                action = "LOGIN",
+                description = "Đăng nhập thất bại do sai mật khẩu: ${user.email}",
+                targetType = "USER",
+                targetId = user.id,
+                targetLabel = user.email,
+                status = "FAILED",
+                actorOverride = user
+            )
             throw IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác!")
         }
 
         // Tạo JWT Token đăng nhập
         val token = jwtUtil.generateToken(user.email)
+
+        systemLogService?.recordLog(
+            module = "AUTH",
+            action = "LOGIN",
+            description = "Đăng nhập thành công (${user.role}): ${user.email}",
+            targetType = "USER",
+            targetId = user.id,
+            targetLabel = user.email,
+            actorOverride = user
+        )
 
         return AuthResponse(
             token = token,
@@ -252,6 +306,24 @@ class AuthService(
         recentlyVerifiedOtp.expiresAt = LocalDateTime.now().minusMinutes(1)
         otpRepository.save(recentlyVerifiedOtp)
 
+        systemLogService?.recordLog(
+            module = "AUTH",
+            action = "RESET_PASSWORD",
+            description = "Đặt lại mật khẩu thành công cho tài khoản ${user.email}",
+            targetType = "USER",
+            targetId = user.id,
+            targetLabel = user.email,
+            actorOverride = user
+        )
+
         return ApiResponse(true, "Đổi mật khẩu thành công.")
+    }
+
+    /**
+     * Tìm tài khoản đang hoạt động theo email (phục vụ kiểm tra lại token & đồng bộ role khi F5).
+     */
+    fun findActiveUserByEmail(email: String): User? {
+        val user = userRepository.findByEmail(email.trim()) ?: return null
+        return if (user.isActive) user else null
     }
 }

@@ -1,12 +1,16 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../controllers/admin_user_controller.dart';
+import '../models/admin_user_model.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/status_confirm_dialog.dart';
 import '../widgets/admin_hover_button.dart';
 import '../widgets/admin_responsive_toolbar.dart';
 import '../widgets/admin_search_bar.dart';
 import '../widgets/admin_notification_dialog.dart';
+import '../widgets/admin_role_badge.dart';
+import '../widgets/change_role_dialog.dart';
+import '../widgets/create_user_dialog.dart';
 import '../../utils/app_toast.dart';
 
 // =========================================================================================
@@ -140,6 +144,60 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
     );
   }
 
+  Future<void> _handleAddUserAction() async {
+    final created = await CreateUserDialog.show(
+      context,
+      onSave: ({
+        required firstName,
+        required lastName,
+        required email,
+        phone,
+        required password,
+        required confirmPassword,
+        required role,
+      }) async {
+        await _controller.createUser(
+          firstName: firstName,
+          lastName: lastName,
+          email: email,
+          phone: phone,
+          password: password,
+          confirmPassword: confirmPassword,
+          role: role,
+          currentKeyword: _searchController.text,
+        );
+      },
+    );
+    if (created == true && mounted) {
+      _showToast('Đã tạo tài khoản thành công!');
+    }
+  }
+
+  Future<void> _handleChangeRoleAction() async {
+    final AdminUserModel user;
+    try {
+      user = _controller.getSingleSelectedUserForRoleChange();
+    } catch (e) {
+      _showToast(e.toString().replaceAll("Exception: ", ""), isError: true);
+      return;
+    }
+
+    final changed = await ChangeRoleDialog.show(
+      context,
+      user: user,
+      onSave: (newRole) async {
+        await _controller.updateUserRole(
+          id: user.id,
+          role: newRole,
+          currentKeyword: _searchController.text,
+        );
+      },
+    );
+    if (changed == true && mounted) {
+      _showToast('Đã cập nhật vai trò tài khoản thành công!');
+    }
+  }
+
   void _showToast(String message, {bool isError = false}) {
     AppToast.show(context, message, isError: isError);
   }
@@ -165,16 +223,37 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
               // 1. Tiêu đề & Tổng số lượng tài khoản
               AdminPageHeader(
                 title: 'Quản trị tài khoản',
-                subtitle: 'Quản lý tài khoản người dùng',
+                subtitle: 'Quản lý tài khoản Học viên & Giảng viên trong hệ thống',
                 countLabel: '${displayUsers.length} tài khoản',
               ),
               const SizedBox(height: 24),
 
-              // 2. Action Toolbar: Tạm khóa | Kích hoạt | Xóa | Thông báo (Wrap tự xuống hàng khi thu hẹp/phóng to)
+              // 2. Action Toolbar
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 children: [
+                  AdminHoverButton(
+                    onTap: _handleAddUserAction,
+                    icon: Icons.person_add_alt_1_outlined,
+                    label: 'Thêm tài khoản',
+                    textColor: Colors.white,
+                    backgroundColor: const Color(0xFF1E2238),
+                    hoverBackgroundColor: const Color(0xFF334155),
+                    borderColor: const Color(0xFF1E2238),
+                    hoverBorderColor: const Color(0xFF334155),
+                  ),
+                  AdminHoverButton(
+                    onTap: _handleChangeRoleAction,
+                    icon: Icons.manage_accounts_outlined,
+                    label: 'Phân quyền',
+                    textColor: const Color(0xFF1D4ED8),
+                    backgroundColor: Colors.white,
+                    hoverBackgroundColor: const Color(0xFFEFF6FF),
+                    borderColor: const Color(0xFFBFDBFE),
+                    hoverBorderColor: const Color(0xFF3B82F6),
+                    hoverTextColor: const Color(0xFF1E40AF),
+                  ),
                   AdminHoverButton(
                     onTap: _handleLockAction,
                     icon: Icons.lock_outline,
@@ -245,6 +324,7 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                         items: const [
                           DropdownMenuItem(value: 'Tất cả', child: Text('Tất cả')),
                           DropdownMenuItem(value: 'User', child: Text('User')),
+                          DropdownMenuItem(value: 'Giảng viên', child: Text('Giảng viên')),
                           DropdownMenuItem(value: 'Admin', child: Text('Admin')),
                         ],
                         onChanged: (val) {
@@ -416,12 +496,12 @@ class _AdminUserScreenState extends State<AdminUserScreen> {
                                                       ),
                                                     ),
 
-                                                    // Cột Vai trò
+                                                    // Cột Vai trò (tái sử dụng AdminRoleBadge)
                                                     Expanded(
                                                       flex: 2,
-                                                      child: Text(
-                                                        user.role == 'ADMIN' ? 'Admin' : 'User',
-                                                        style: const TextStyle(fontSize: 14, color: Color(0xFF1E2238), fontWeight: FontWeight.w500),
+                                                      child: Align(
+                                                        alignment: Alignment.centerLeft,
+                                                        child: AdminRoleBadge(role: user.role),
                                                       ),
                                                     ),
 

@@ -56,6 +56,9 @@ class AuthServiceTest {
     @Mock
     private lateinit var mailSender: JavaMailSender
 
+    @Mock
+    private lateinit var systemLogService: SystemLogService
+
     // [@InjectMocks]: Tự động tiêm (inject) các mock ở trên vào AuthService để kiểm thử logic
     @InjectMocks
     private lateinit var authService: AuthService

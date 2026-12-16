@@ -24,5 +24,11 @@ data class QuizSet(
     var timeLimit: Int = 20, // Thời gian làm bài tính theo phút (Màn 18 nhập theo phút)
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    var createdAt: LocalDateTime = LocalDateTime.now()
+    var createdAt: LocalDateTime = LocalDateTime.now(),
+
+    @Column(name = "created_by")
+    var createdBy: UUID? = null,
+
+    @Column(name = "updated_by")
+    var updatedBy: UUID? = null
 )

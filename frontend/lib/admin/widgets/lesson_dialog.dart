@@ -1,15 +1,27 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../models/admin_document_model.dart';
 import '../models/admin_lesson_model.dart';
 import '../models/admin_subject_model.dart';
+import 'pdf_dropzone_field.dart';
+
+// =========================================================================================
+// [TÊN FILE]: lesson_dialog.dart
+// [VỊ TRÍ]: lib/admin/widgets/lesson_dialog.dart
+// [TẦNG KIẾN TRÚC]: Dialog View (Presentation Layer - MVC)
+// [MỤC ĐÍCH]:
+// - Thêm mới / chỉnh sửa Bài học theo môn học.
+// - Cho phép chọn tài liệu PDF có sẵn trên DB theo môn học hoặc tải file mới qua PdfDropzoneField.
+// =========================================================================================
 
 class LessonDialog extends StatefulWidget {
   final AdminLessonModel? initialLesson;
   final List<AdminSubjectModel> subjects;
+  final List<AdminDocumentModel> availableDocuments;
   final Future<void> Function({
     required String title,
     required String subjectId,
     required int lessonNo,
+    String? selectedDocumentId,
     List<int>? fileBytes,
     String? fileName,
     bool removeFile,
@@ -19,6 +31,7 @@ class LessonDialog extends StatefulWidget {
     super.key,
     this.initialLesson,
     required this.subjects,
+    this.availableDocuments = const [],
     required this.onSave,
   });
 
@@ -26,10 +39,12 @@ class LessonDialog extends StatefulWidget {
     BuildContext context, {
     AdminLessonModel? initialLesson,
     required List<AdminSubjectModel> subjects,
+    List<AdminDocumentModel> availableDocuments = const [],
     required Future<void> Function({
       required String title,
       required String subjectId,
       required int lessonNo,
+      String? selectedDocumentId,
       List<int>? fileBytes,
       String? fileName,
       bool removeFile,
@@ -41,6 +56,7 @@ class LessonDialog extends StatefulWidget {
       builder: (ctx) => LessonDialog(
         initialLesson: initialLesson,
         subjects: subjects,
+        availableDocuments: availableDocuments,
         onSave: onSave,
       ),
     );
@@ -55,15 +71,16 @@ class _LessonDialogState extends State<LessonDialog> {
   late TextEditingController _lessonNoController;
   late TextEditingController _titleController;
   String? _selectedSubjectId;
+  String? _selectedExistingDocumentId;
   String? _selectedFileName;
   List<int>? _selectedFileBytes;
   int? _selectedFileSize;
+  double? _selectedExistingSizeMb;
   bool _removedExistingFile = false;
   bool _isLoading = false;
   String? _errorMessage;
 
   bool get isEdit => widget.initialLesson != null;
-  static const int maxFileSize = 200 * 1024 * 1024; // 200 MB
 
   @override
   void initState() {
@@ -84,7 +101,9 @@ class _LessonDialogState extends State<LessonDialog> {
     if (_selectedSubjectId == null && widget.subjects.isNotEmpty) {
       _selectedSubjectId = widget.subjects.first.id;
     }
+    _selectedExistingDocumentId = widget.initialLesson?.documentId;
     _selectedFileName = widget.initialLesson?.fileName;
+    _selectedExistingSizeMb = widget.initialLesson?.fileSizeMb;
   }
 
   @override
@@ -92,43 +111,6 @@ class _LessonDialogState extends State<LessonDialog> {
     _lessonNoController.dispose();
     _titleController.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickPdfFile() async {
-    setState(() => _errorMessage = null);
-    try {
-      final files = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-      );
-
-      if (files.isNotEmpty) {
-        final file = files.first;
-        final size = (await file.length()) ?? 0;
-        if (!mounted) return;
-
-        if (size > maxFileSize) {
-          setState(() {
-            _errorMessage = 'Chỉ chấp nhận file PDF tối đa 200 MB';
-          });
-          return;
-        }
-
-        final bytes = await file.readAsBytes();
-        if (!mounted) return;
-        setState(() {
-          _selectedFileName = file.name;
-          _selectedFileBytes = bytes;
-          _selectedFileSize = size;
-          _removedExistingFile = false;
-        });
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = 'Không thể chọn file: $e';
-      });
-    }
   }
 
   Future<void> _submit() async {
@@ -149,13 +131,21 @@ class _LessonDialogState extends State<LessonDialog> {
       final cleanTitle = rawTitle.replaceFirst(RegExp(r'^Bài\s*\d+\s*[:.\-]?\s*', caseSensitive: false), '').trim();
       final formattedTitle = cleanTitle.isNotEmpty ? 'Bài $lessonNo: $cleanTitle' : 'Bài $lessonNo';
 
-      final bool removeFile = isEdit && _removedExistingFile && _selectedFileBytes == null;
+      final bool hasPickedNewFile = _selectedFileBytes != null;
+      final bool hasSelectedExistingDoc =
+          !hasPickedNewFile && _selectedExistingDocumentId != null;
+      final bool removeFile = isEdit &&
+          _removedExistingFile &&
+          !hasPickedNewFile &&
+          !hasSelectedExistingDoc;
+
       await widget.onSave(
         title: formattedTitle,
         subjectId: _selectedSubjectId!,
         lessonNo: lessonNo,
+        selectedDocumentId: hasSelectedExistingDoc ? _selectedExistingDocumentId : null,
         fileBytes: _selectedFileBytes,
-        fileName: _selectedFileName,
+        fileName: hasPickedNewFile ? _selectedFileName : null,
         removeFile: removeFile,
       );
       if (mounted) Navigator.of(context).pop(true);
@@ -328,6 +318,7 @@ class _LessonDialogState extends State<LessonDialog> {
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
                             initialValue: widget.subjects.any((s) => s.id == _selectedSubjectId) ? _selectedSubjectId : null,
+                            isExpanded: true,
                             decoration: InputDecoration(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                               border: OutlineInputBorder(
@@ -350,7 +341,21 @@ class _LessonDialogState extends State<LessonDialog> {
                               );
                             }).toList(),
                             onChanged: (val) {
-                              setState(() => _selectedSubjectId = val);
+                              setState(() {
+                                _selectedSubjectId = val;
+                                final stillExists = widget.availableDocuments.any(
+                                  (d) => d.subjectId == val && d.id == _selectedExistingDocumentId,
+                                );
+                                if (!stillExists) {
+                                  _selectedExistingDocumentId = null;
+                                  if (_selectedFileBytes == null) {
+                                    _selectedFileName = null;
+                                    _selectedFileSize = null;
+                                    _selectedExistingSizeMb = null;
+                                    _removedExistingFile = isEdit;
+                                  }
+                                }
+                              });
                             },
                             validator: (val) => val == null ? 'Vui lòng chọn môn học' : null,
                           ),
@@ -361,155 +366,123 @@ class _LessonDialogState extends State<LessonDialog> {
                 ),
                 const SizedBox(height: 20),
 
-                // 3. Trường Tài liệu (Vùng hiển thị hoặc kéo thả / chọn file PDF)
-              const Text(
-                'Tài liệu',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E2238)),
-              ),
-              const SizedBox(height: 8),
-              if (_selectedFileName != null &&
-                  _selectedFileName!.trim().isNotEmpty &&
-                  _selectedFileName != 'Chưa có file') ...[
-                // Hiển thị file đã chọn kèm nút 'X' để gỡ file nếu chọn nhầm
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(10),
+                // 3. Chọn từ danh sách PDF có sẵn trên hệ thống (theo môn học)
+                const Text(
+                  'Chọn tài liệu PDF có sẵn',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E2238)),
+                ),
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (context) {
+                    final seenIds = <String>{};
+                    final subjectDocs = widget.availableDocuments
+                        .where((d) => d.subjectId == _selectedSubjectId && seenIds.add(d.id))
+                        .toList();
+                    final String? safeDocId =
+                        subjectDocs.any((d) => d.id == _selectedExistingDocumentId)
+                            ? _selectedExistingDocumentId
+                            : null;
+
+                    return DropdownButtonFormField<String?>(
+                      key: ValueKey('lesson_doc_${_selectedSubjectId ?? "none"}_${safeDocId ?? "none"}'),
+                      initialValue: safeDocId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                         ),
-                        child: const Icon(
-                          Icons.description,
-                          color: Color(0xFFD97706),
-                          size: 24,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(color: Color(0xFF1E2238), width: 1.5),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _selectedFileName!,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF1E2238),
-                              ),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(
+                            subjectDocs.isEmpty
+                                ? 'Chưa có PDF có sẵn cho môn này'
+                                : '-- Không chọn (tải mới / để trống) --',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFF64748B), fontSize: 14),
+                          ),
+                        ),
+                        ...subjectDocs.map(
+                          (doc) => DropdownMenuItem<String?>(
+                            value: doc.id,
+                            child: Text(
+                              '${doc.fileName}${doc.totalPages != null ? " (${doc.totalPages} trang)" : ""}',
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _selectedFileSize != null
-                                  ? (_selectedFileSize! >= 1024 * 1024
-                                      ? '${(_selectedFileSize! / (1024 * 1024)).toStringAsFixed(1)} MB'
-                                      : '${(_selectedFileSize! / 1024).round()} KB')
-                                  : (widget.initialLesson?.fileSizeMb != null
-                                      ? '${widget.initialLesson!.fileSizeMb!.toStringAsFixed(1)} MB'
-                                      : 'Tệp PDF'),
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Nút đổi file khác
-                      TextButton.icon(
-                        onPressed: _pickPdfFile,
-                        icon: const Icon(Icons.sync, size: 16, color: Color(0xFF2563EB)),
-                        label: const Text('Đổi file', style: TextStyle(fontSize: 13, color: Color(0xFF2563EB))),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      // Nút "X" tròn đỏ để gỡ file PDF khi thêm nhầm
-                      Tooltip(
-                        message: 'Gỡ file PDF này',
-                        child: InkWell(
-                          onTap: () {
-                            setState(() {
-                              _selectedFileName = null;
-                              _selectedFileBytes = null;
-                              _selectedFileSize = null;
-                              _removedExistingFile = true;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEE2E2),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFFFECACA)),
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 18,
-                              color: Color(0xFFDC2626),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                // Vùng kéo thả / chọn file PDF chuẩn theo ảnh Web 1920 - 3
-                InkWell(
-                  onTap: _pickPdfFile,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.upload_file_outlined,
-                            size: 32,
-                            color: Color(0xFF475569),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Kéo và thả file vào đây để đưa lên',
-                          style: TextStyle(fontSize: 14, color: Color(0xFF1E2238), fontWeight: FontWeight.w500),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Hoặc chọn đường dẫn cho file .pdf (tối đa 200 MB)',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF2563EB),
-                            fontWeight: FontWeight.w500,
-                            decoration: TextDecoration.underline,
                           ),
                         ),
                       ],
-                    ),
-                  ),
+                      onChanged: _isLoading
+                          ? null
+                          : (val) {
+                              setState(() {
+                                _errorMessage = null;
+                                _selectedExistingDocumentId = val;
+                                if (val != null) {
+                                  final chosen = subjectDocs.where((d) => d.id == val).firstOrNull;
+                                  _selectedFileName = chosen?.fileName;
+                                  _selectedFileBytes = null;
+                                  _selectedFileSize = null;
+                                  _selectedExistingSizeMb = chosen?.fileSizeMb;
+                                  _removedExistingFile = false;
+                                } else if (_selectedFileBytes == null) {
+                                  _selectedFileName = null;
+                                  _selectedFileSize = null;
+                                  _selectedExistingSizeMb = null;
+                                  _removedExistingFile = isEdit;
+                                }
+                              });
+                            },
+                    );
+                  },
                 ),
-              ],
+                const SizedBox(height: 18),
+
+                // 4. Widget kéo thả / chọn file PDF dùng chung với DocumentDialog
+                PdfDropzoneField(
+                  label: 'Tài liệu',
+                  fileName: _selectedFileName,
+                  fileSizeBytes: _selectedFileBytes != null ? _selectedFileSize : null,
+                  existingFileSizeMb: _selectedExistingSizeMb,
+                  enabled: !_isLoading,
+                  onFilePicked: ({
+                    required fileName,
+                    required fileBytes,
+                    required fileSizeBytes,
+                  }) {
+                    setState(() {
+                      _errorMessage = null;
+                      _selectedFileName = fileName;
+                      _selectedFileBytes = fileBytes;
+                      _selectedFileSize = fileSizeBytes;
+                      _selectedExistingDocumentId = null;
+                      _selectedExistingSizeMb = null;
+                      _removedExistingFile = false;
+                    });
+                  },
+                  onRemoveFile: () {
+                    setState(() {
+                      _selectedFileName = null;
+                      _selectedFileBytes = null;
+                      _selectedFileSize = null;
+                      _selectedExistingDocumentId = null;
+                      _selectedExistingSizeMb = null;
+                      _removedExistingFile = true;
+                    });
+                  },
+                  onError: (msg) => setState(() => _errorMessage = msg),
+                ),
               const SizedBox(height: 32),
 
               // 2 Nút hành động

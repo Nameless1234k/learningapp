@@ -11,20 +11,20 @@ class AdminAuthController {
 
     try {
       final authData = await _authService.login(email.trim(), password.trim());
-      
-      final role = authData['role']?.toString().toUpperCase() ?? 'USER';
-      if (role != 'ADMIN') {
-        UserSession.clear();
-        return 'Tài khoản của bạn không có quyền truy cập trang Quản trị!';
+
+      final role = authData['role']?.toString().trim().toUpperCase() ?? 'USER';
+      if (role != 'ADMIN' && role != 'LECTURER') {
+        await UserSession.clear();
+        return 'Tài khoản của bạn không có quyền truy cập hệ thống Quản trị / Giảng viên!';
       }
 
-      // Lưu phiên làm việc Admin bền vững (LocalStorage)
+      // Lưu phiên làm việc bền vững kèm đúng vai trò (ADMIN hoặc LECTURER)
       await UserSession.saveSession(
         userId: authData['userId']?.toString() ?? '',
         token: authData['token']?.toString() ?? '',
-        email: authData['email']?.toString() ?? email,
-        fullName: authData['fullName']?.toString() ?? 'Quản trị viên',
-        role: 'ADMIN',
+        email: authData['email']?.toString() ?? email.trim(),
+        fullName: authData['fullName']?.toString() ?? (role == 'ADMIN' ? 'Quản trị viên' : 'Giảng viên'),
+        role: role,
       );
 
       return null; // Đăng nhập thành công

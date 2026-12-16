@@ -2,9 +2,11 @@ package com.learningapp.api.controller
 
 import com.learningapp.api.constant.ApiEndpoints
 import com.learningapp.api.dto.ApiResponse
+import com.learningapp.api.dto.admin.AdminCreateUserRequest
 import com.learningapp.api.dto.admin.AdminUserDTO
 import com.learningapp.api.dto.admin.BulkDeleteRequest
 import com.learningapp.api.dto.admin.BulkUserStatusRequest
+import com.learningapp.api.dto.admin.UpdateUserRoleRequest
 import com.learningapp.api.dto.admin.UpdateUserStatusRequest
 import com.learningapp.api.service.AdminUserService
 import org.springframework.http.ResponseEntity
@@ -21,6 +23,21 @@ class AdminUserController(
     fun getUsers(@RequestParam(required = false) keyword: String?): ResponseEntity<List<AdminUserDTO>> {
         val users = adminUserService.getUsers(keyword)
         return ResponseEntity.ok(users)
+    }
+
+    @PostMapping
+    fun createUser(@RequestBody request: AdminCreateUserRequest): ResponseEntity<AdminUserDTO> {
+        val created = adminUserService.createUser(request)
+        return ResponseEntity.ok(created)
+    }
+
+    @PutMapping("/{id}/role")
+    fun updateUserRole(
+        @PathVariable id: UUID,
+        @RequestBody request: UpdateUserRoleRequest
+    ): ResponseEntity<AdminUserDTO> {
+        val updated = adminUserService.updateUserRole(id, request.role)
+        return ResponseEntity.ok(updated)
     }
 
     @PutMapping("/{id}/status")

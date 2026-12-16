@@ -1,12 +1,21 @@
 package com.learningapp.api.config
 
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.learningapp.api.dto.ApiResponse
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+import java.nio.charset.StandardCharsets
 
 // =========================================================================================
 // [GIẢI THÍCH DÀNH CHO NGƯỜI HỌC CÓ NỀN TẢNG JAVA / PYTHON]:
@@ -26,7 +35,11 @@ import org.springframework.security.web.SecurityFilterChain
 
 @Configuration
 @EnableWebSecurity
-class SecurityConfig {
+@EnableMethodSecurity
+class SecurityConfig(
+    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val objectMapper: ObjectMapper
+) {
 
     // Khởi tạo Bean mã hóa mật khẩu bằng thuật toán BCrypt.
     // BCrypt tự động thêm muối (Salt) ngẫu nhiên vào mật khẩu, chống tấn công Rainbow Table.
@@ -67,23 +80,58 @@ class SecurityConfig {
             .csrf { it.disable() }
             // Kích hoạt CORS sử dụng cấu hình chi tiết phía trên
             .cors { it.configurationSource(corsConfigurationSource()) }
+            // Không lưu session trên server (stateless JWT)
+            .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             // Tắt header X-Frame-Options để cho phép trình duyệt hiển thị PDF nhúng
             .headers { headers ->
                 headers.frameOptions { it.disable() }
             }
+            // Trả về JSON UTF-8 chuẩn cho 401 (chưa đăng nhập / token hết hạn) và 403 (không đủ quyền)
+            .exceptionHandling { ex ->
+                ex.authenticationEntryPoint { _, response, _ ->
+                    response.status = HttpServletResponse.SC_UNAUTHORIZED
+                    response.characterEncoding = StandardCharsets.UTF_8.name()
+                    response.contentType = MediaType.APPLICATION_JSON_VALUE
+                    response.writer.write(
+                        objectMapper.writeValueAsString(
+                            ApiResponse(false, "Phiên đăng nhập không hợp lệ hoặc đã hết hạn!")
+                        )
+                    )
+                }
+                ex.accessDeniedHandler { _, response, _ ->
+                    response.status = HttpServletResponse.SC_FORBIDDEN
+                    response.characterEncoding = StandardCharsets.UTF_8.name()
+                    response.contentType = MediaType.APPLICATION_JSON_VALUE
+                    response.writer.write(
+                        objectMapper.writeValueAsString(
+                            ApiResponse(false, "Bạn không có quyền thực hiện thao tác này!")
+                        )
+                    )
+                }
+            }
             // Cấu hình phân quyền theo đường dẫn URL
             .authorizeHttpRequests { auth ->
-                // Cho phép tất cả mọi người truy cập các route auth mà không cần đăng nhập trước
+                // Preflight CORS
+                auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                // Cho phép tất cả mọi người truy cập các route auth
                 auth.requestMatchers("/api/auth/**").permitAll()
-                // Cho phép truy cập file tài liệu PDF
+                // Cho phép truy cập file tài liệu PDF (xem/tải trên mobile & web)
                 auth.requestMatchers("/api/documents/**").permitAll()
-                // Cho phép truy cập danh sách môn học và bài học
-                auth.requestMatchers("/api/subjects/**").permitAll()
-                // Cho phép truy cập API Quản trị Admin
-                auth.requestMatchers("/api/admin/**").permitAll()
-                // Trong giai đoạn phát triển, cho phép tất cả các route khác
+                // Phân quyền Quản trị viên (ADMIN): Tài khoản, Thông báo, Lịch sử hệ thống
+                auth.requestMatchers("/api/admin/users/**").hasRole("ADMIN")
+                auth.requestMatchers("/api/admin/notifications/**").hasRole("ADMIN")
+                auth.requestMatchers("/api/admin/system-logs/**").hasRole("ADMIN")
+                // Phân quyền Giảng viên (LECTURER): Môn học, Bài học, Tài liệu, Đề thi & Câu hỏi
+                auth.requestMatchers("/api/admin/subjects/**").hasRole("LECTURER")
+                auth.requestMatchers("/api/admin/lessons/**").hasRole("LECTURER")
+                auth.requestMatchers("/api/admin/documents/**").hasRole("LECTURER")
+                auth.requestMatchers("/api/admin/exams/**").hasRole("LECTURER")
+                // Các route /api/admin/** khác yêu cầu ít nhất là ADMIN hoặc LECTURER
+                auth.requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "LECTURER")
+                // Các route học viên khác giữ mở để tương thích app mobile
                 auth.anyRequest().permitAll()
             }
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)
         return http.build()
     }
 }

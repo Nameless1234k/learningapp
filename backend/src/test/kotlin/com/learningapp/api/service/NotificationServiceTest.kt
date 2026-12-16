@@ -20,6 +20,9 @@ class NotificationServiceTest {
     @Mock
     private lateinit var notificationRepository: NotificationRepository
 
+    @Mock
+    private lateinit var systemLogService: SystemLogService
+
     @InjectMocks
     private lateinit var notificationService: NotificationService
 

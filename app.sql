@@ -1,4 +1,4 @@
--- ============================================================
+    -- ============================================================
     -- 1. USERS - TÀI KHOẢN NGƯỜI DÙNG
     -- ============================================================
     CREATE TABLE IF NOT EXISTS users (
@@ -9,67 +9,28 @@
         phone         VARCHAR(20),
         password_hash VARCHAR(255) NOT NULL,
         is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
-        role          VARCHAR(10)  NOT NULL DEFAULT 'USER',
+        role          VARCHAR(20)  NOT NULL DEFAULT 'USER',
         created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-        CONSTRAINT chk_users_role CHECK (role IN ('USER', 'ADMIN'))
+        CONSTRAINT chk_users_role CHECK (role IN ('USER', 'LECTURER', 'ADMIN'))
     );
 
     -- ============================================================
-    -- 2. USER SETTINGS - CÀI ĐẶT GIAO DIỆN
-    -- ============================================================
-    CREATE TABLE IF NOT EXISTS user_settings (
-        user_id    UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-        dark_mode  BOOLEAN   NOT NULL DEFAULT FALSE,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-
-    -- ============================================================
-    -- 3. PASSWORD RESET OTPS - MÃ XÁC THỰC QUÊN MẬT KHẨU
-    -- ============================================================
-    CREATE TABLE IF NOT EXISTS password_reset_otps (
-        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id       UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        otp_hash      VARCHAR(255) NOT NULL,
-        is_used       BOOLEAN      NOT NULL DEFAULT FALSE,
-        attempt_count INTEGER      NOT NULL DEFAULT 0,
-        expires_at    TIMESTAMP    NOT NULL,
-        created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-        CONSTRAINT chk_otp_attempt_count CHECK (attempt_count >= 0)
-    );
-
-    -- ============================================================
-    -- 4. NOTIFICATIONS - THÔNG BÁO
-    -- ============================================================
-    -- Lưu ý: Backend đọc động danh sách loại từ ràng buộc chk_notifications_type.
-    -- Nếu muốn bật thêm loại khác (new_document, streak, quiz_result), thêm vào IN (...).
-    CREATE TABLE IF NOT EXISTS notifications (
-        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id    UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        type       VARCHAR(40)  NOT NULL,
-        title      VARCHAR(255) NOT NULL,
-        body       TEXT,
-        is_read    BOOLEAN      NOT NULL DEFAULT FALSE,
-        created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-        CONSTRAINT chk_notifications_type CHECK (type IN ('reminder', 'system', 'other'))
-    );
-
-    -- ============================================================
--- 5. SUBJECTS - MÔN HỌC
+    -- 2. SUBJECTS - MÔN HỌC
     -- ============================================================
     CREATE TABLE IF NOT EXISTS subjects (
         id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         code          VARCHAR(30)  NOT NULL UNIQUE,
         name          VARCHAR(200) NOT NULL,
         display_order INTEGER      NOT NULL DEFAULT 0,
+        created_by    UUID         REFERENCES users(id) ON DELETE SET NULL,
+        updated_by    UUID         REFERENCES users(id) ON DELETE SET NULL,
         created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
     -- ============================================================
-    -- 6. DOCUMENTS - TÀI LIỆU PDF
+    -- 3. DOCUMENTS - TÀI LIỆU PDF
     -- ============================================================
     CREATE TABLE IF NOT EXISTS documents (
         id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -77,6 +38,8 @@
         file_name   VARCHAR(255) NOT NULL,
         file_path   TEXT,
         total_pages INTEGER,
+        created_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
+        updated_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
         created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -84,7 +47,7 @@
     );
 
     -- ============================================================
-    -- 7. LESSONS - BÀI HỌC
+    -- 4. LESSONS - BÀI HỌC
     -- ============================================================
     CREATE TABLE IF NOT EXISTS lessons (
         id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -92,6 +55,8 @@
         document_id UUID         REFERENCES documents(id) ON DELETE SET NULL,
         lesson_no   INTEGER      NOT NULL,
         title       VARCHAR(255) NOT NULL,
+        created_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
+        updated_by  UUID         REFERENCES users(id) ON DELETE SET NULL,
         created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
         CONSTRAINT chk_lessons_no CHECK (lesson_no > 0),
@@ -99,7 +64,7 @@
     );
 
     -- ============================================================
-    -- 8. USER LESSON PROGRESS - TIẾN ĐỘ HỌC BÀI
+    -- 5. USER LESSON PROGRESS - TIẾN ĐỘ HỌC BÀI
     -- ============================================================
     CREATE TABLE IF NOT EXISTS user_lesson_progress (
         user_id              UUID          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -116,11 +81,20 @@
         CONSTRAINT chk_progress_percent CHECK (progress_percent >= 0 AND progress_percent <= 100),
         CONSTRAINT chk_progress_position CHECK (last_position >= 0),
         CONSTRAINT chk_progress_reading_time CHECK (reading_time_seconds >= 0),
-CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'))
+        CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'))
     );
 
     -- ============================================================
-    -- 9. QUIZ SETS - BỘ ĐỀ THI / LUYỆN TẬP
+    -- 6. USER SETTINGS - CÀI ĐẶT GIAO DIỆN
+    -- ============================================================
+    CREATE TABLE IF NOT EXISTS user_settings (
+        user_id    UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        dark_mode  BOOLEAN   NOT NULL DEFAULT FALSE,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    -- ============================================================
+    -- 7. QUIZ SETS - BỘ ĐỀ THI / LUYỆN TẬP
     -- ============================================================
     CREATE TABLE IF NOT EXISTS quiz_sets (
         id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -128,6 +102,8 @@ CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', '
         title           VARCHAR(255) NOT NULL,
         total_questions INTEGER      NOT NULL DEFAULT 0,
         time_limit      INTEGER      NOT NULL DEFAULT 20,
+        created_by      UUID         REFERENCES users(id) ON DELETE SET NULL,
+        updated_by      UUID         REFERENCES users(id) ON DELETE SET NULL,
         created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
         CONSTRAINT chk_quiz_total_questions CHECK (total_questions >= 0),
@@ -135,7 +111,7 @@ CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', '
     );
 
     -- ============================================================
-    -- 10. QUESTIONS - NGÂN HÀNG CÂU HỎI
+    -- 8. QUESTIONS - NGÂN HÀNG CÂU HỎI
     -- ============================================================
     CREATE TABLE IF NOT EXISTS questions (
         id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -143,25 +119,13 @@ CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', '
         lesson_id   UUID      REFERENCES lessons(id) ON DELETE SET NULL,
         content     TEXT      NOT NULL,
         explanation TEXT,
+        created_by  UUID      REFERENCES users(id) ON DELETE SET NULL,
+        updated_by  UUID      REFERENCES users(id) ON DELETE SET NULL,
         created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
     -- ============================================================
-    -- 11. QUIZ SET QUESTIONS - LIÊN KẾT BỘ ĐỀ & CÂU HỎI
-    -- ============================================================
-    CREATE TABLE IF NOT EXISTS quiz_set_questions (
-        quiz_set_id    UUID    NOT NULL REFERENCES quiz_sets(id) ON DELETE CASCADE,
-        question_id    UUID    NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
-        question_order INTEGER NOT NULL,
-
-        PRIMARY KEY (quiz_set_id, question_id),
-
-        CONSTRAINT uq_quiz_question_order UNIQUE (quiz_set_id, question_order),
-        CONSTRAINT chk_quiz_question_order CHECK (question_order > 0)
-    );
-
-    -- ============================================================
-    -- 12. QUESTION OPTIONS - CÁC ĐÁP ÁN A/B/C/D
+    -- 9. QUESTION OPTIONS - CÁC ĐÁP ÁN A/B/C/D
     -- ============================================================
     CREATE TABLE IF NOT EXISTS question_options (
         id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -175,8 +139,52 @@ CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', '
     );
 
     -- ============================================================
+    -- 10. QUIZ SET QUESTIONS - LIÊN KẾT BỘ ĐỀ & CÂU HỎI
+    -- ============================================================
+    CREATE TABLE IF NOT EXISTS quiz_set_questions (
+        quiz_set_id    UUID    NOT NULL REFERENCES quiz_sets(id) ON DELETE CASCADE,
+        question_id    UUID    NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+        question_order INTEGER NOT NULL,
+
+        PRIMARY KEY (quiz_set_id, question_id),
+
+        CONSTRAINT uq_quiz_question_order UNIQUE (quiz_set_id, question_order),
+        CONSTRAINT chk_quiz_question_order CHECK (question_order > 0)
+    );
+
+    -- ============================================================
+    -- 11. NOTIFICATIONS - THÔNG BÁO
+    -- ============================================================
+    CREATE TABLE IF NOT EXISTS notifications (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id    UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        type       VARCHAR(40)  NOT NULL,
+        title      VARCHAR(255) NOT NULL,
+        body       TEXT,
+        is_read    BOOLEAN      NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT chk_notifications_type CHECK (type IN ('reminder', 'system', 'other'))
+    );
+
+    -- ============================================================
+    -- 12. PASSWORD RESET OTPS - MÃ XÁC THỰC QUÊN MẬT KHẨU
+    -- ============================================================
+    CREATE TABLE IF NOT EXISTS password_reset_otps (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id       UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        otp_hash      VARCHAR(255) NOT NULL,
+        is_used       BOOLEAN      NOT NULL DEFAULT FALSE,
+        attempt_count INTEGER      NOT NULL DEFAULT 0,
+        expires_at    TIMESTAMP    NOT NULL,
+        created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT chk_otp_attempt_count CHECK (attempt_count >= 0)
+    );
+
+    -- ============================================================
     -- 13. QUIZ ATTEMPTS - LỊCH SỬ LÀM BÀI THI
--- ============================================================
+    -- ============================================================
     CREATE TABLE IF NOT EXISTS quiz_attempts (
         id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id            UUID          NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -211,7 +219,46 @@ CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', '
     );
 
     -- ============================================================
-    -- 15. INDEXES - TỐI ƯU TRUY VẤN
+    -- 15. SYSTEM LOGS - LỊCH SỬ HOẠT ĐỘNG HỆ THỐNG (AUDIT LOGS)
+    -- ============================================================
+    CREATE TABLE IF NOT EXISTS system_logs (
+        id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        actor_id     UUID         REFERENCES users(id) ON DELETE SET NULL,
+        actor_email  VARCHAR(255),
+        actor_name   VARCHAR(150),
+        actor_role   VARCHAR(20),
+        module       VARCHAR(50)  NOT NULL,
+        action       VARCHAR(50)  NOT NULL,
+        target_type  VARCHAR(50),
+        target_id    UUID,
+        target_label VARCHAR(255),
+        description  TEXT         NOT NULL,
+        metadata     TEXT,
+        ip_address   VARCHAR(45),
+        status       VARCHAR(20)  NOT NULL DEFAULT 'SUCCESS',
+        created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT chk_system_logs_status CHECK (status IN ('SUCCESS', 'FAILED'))
+    );
+
+    -- ============================================================
+    -- 16. SYSTEM LOG FILTER OPTIONS - DANH MỤC BỘ LỌC LỊCH SỬ HỆ THỐNG
+    -- ============================================================
+    CREATE TABLE IF NOT EXISTS system_log_filter_options (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        category      VARCHAR(30)  NOT NULL,
+        code          VARCHAR(50)  NOT NULL,
+        label         VARCHAR(150) NOT NULL,
+        display_order INTEGER      NOT NULL DEFAULT 0,
+        is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+        created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        CONSTRAINT chk_system_log_filter_category CHECK (category IN ('MODULE', 'ACTION', 'ROLE', 'STATUS')),
+        CONSTRAINT uq_system_log_filter_category_code UNIQUE (category, code)
+    );
+
+    -- ============================================================
+    -- 17. INDEXES - TỐI ƯU TRUY VẤN
     -- ============================================================
     CREATE INDEX IF NOT EXISTS idx_documents_subject
         ON documents(subject_id);
@@ -236,8 +283,21 @@ CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', '
 
     CREATE INDEX IF NOT EXISTS idx_otp_user
         ON password_reset_otps(user_id, created_at DESC);
--- ============================================================
-    -- 16. TRIGGER TỰ ĐỘNG CẬP NHẬT updated_at
+
+    CREATE INDEX IF NOT EXISTS idx_system_logs_created_at
+        ON system_logs(created_at DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_system_logs_actor
+        ON system_logs(actor_id, created_at DESC);
+
+    CREATE INDEX IF NOT EXISTS idx_system_logs_module_action
+        ON system_logs(module, action);
+
+    CREATE INDEX IF NOT EXISTS idx_system_log_filter_options_cat
+        ON system_log_filter_options(category, is_active, display_order);
+
+    -- ============================================================
+    -- 18. TRIGGER TỰ ĐỘNG CẬP NHẬT updated_at
     -- ============================================================
     CREATE OR REPLACE FUNCTION set_updated_at()
     RETURNS TRIGGER AS $$
@@ -262,19 +322,67 @@ CONSTRAINT chk_progress_status CHECK (status IN ('NOT_STARTED', 'IN_PROGRESS', '
     BEFORE UPDATE ON user_settings
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
+    -- ============================================================
+    -- 19. DỮ LIỆU KHỞI TẠO & CẬP NHẬT MẶC ĐỊNH
+    -- ============================================================
+    INSERT INTO system_log_filter_options (category, code, label, display_order)
+    VALUES
+        -- Phân hệ (MODULE)
+        ('MODULE', 'AUTH', 'Xác thực (AUTH)', 1),
+        ('MODULE', 'USER', 'Tài khoản (USER)', 2),
+        ('MODULE', 'SUBJECT', 'Môn học (SUBJECT)', 3),
+        ('MODULE', 'LESSON', 'Bài học (LESSON)', 4),
+        ('MODULE', 'DOCUMENT', 'Tài liệu (DOCUMENT)', 5),
+        ('MODULE', 'EXAM', 'Đề thi & Câu hỏi (EXAM)', 6),
+        ('MODULE', 'NOTIFICATION', 'Thông báo (NOTIFICATION)', 7),
+
+        -- Hành động (ACTION)
+        ('ACTION', 'LOGIN', 'Đăng nhập', 1),
+        ('ACTION', 'REGISTER', 'Đăng ký', 2),
+        ('ACTION', 'RESET_PASSWORD', 'Đặt lại mật khẩu', 3),
+        ('ACTION', 'CREATE', 'Thêm mới', 4),
+        ('ACTION', 'UPDATE', 'Cập nhật', 5),
+        ('ACTION', 'DELETE', 'Xóa', 6),
+        ('ACTION', 'BULK_DELETE', 'Xóa hàng loạt', 7),
+        ('ACTION', 'LOCK_USER', 'Khóa tài khoản', 8),
+        ('ACTION', 'UNLOCK_USER', 'Mở khóa tài khoản', 9),
+        ('ACTION', 'UPDATE_ROLE', 'Đổi vai trò', 10),
+        ('ACTION', 'SEND_NOTIFICATION', 'Gửi thông báo', 11),
+
+        -- Vai trò (ROLE)
+        ('ROLE', 'ADMIN', 'Admin', 1),
+        ('ROLE', 'LECTURER', 'Giảng viên', 2),
+        ('ROLE', 'USER', 'Học viên', 3),
+        ('ROLE', 'SYSTEM', 'Hệ thống', 4),
+
+        -- Trạng thái (STATUS)
+        ('STATUS', 'SUCCESS', 'Thành công', 1),
+        ('STATUS', 'FAILED', 'Thất bại', 2)
+    ON CONFLICT (category, code) DO NOTHING;
+
+    -- Nâng tài khoản thành LECTURER (Giảng viên) nếu đã tồn tại
+    UPDATE users SET role = 'LECTURER' WHERE email = 'huyleanh2409@gmail.com';
 
 
-select * from users
-select * from subjects
-select * from documents
-select * from lessons
-select * from user_lesson_progress
-select * from user_settings
-select * from quiz_sets
-select * from questions
-select * from question_options
-select * from quiz_set_questions
-select * from notifications
-
-select * from quiz_attempts
-select * from quiz_answers
+    select * from users;
+    select * from subjects;
+    select * from documents;
+    select * from lessons;
+	
+    select * from user_lesson_progress;
+    select * from user_settings;
+	
+    select * from quiz_sets;
+    select * from questions;
+    select * from question_options;
+    select * from quiz_set_questions;
+	
+    select * from notifications;
+	
+    select * from password_reset_otps;
+	
+    select * from quiz_attempts;
+    select * from quiz_answers;
+	
+    select * from system_logs;
+    select * from system_log_filter_options;

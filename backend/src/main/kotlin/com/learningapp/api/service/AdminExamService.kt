@@ -7,6 +7,7 @@ import com.learningapp.api.entity.QuestionOption
 import com.learningapp.api.entity.QuizSet
 import com.learningapp.api.entity.QuizSetQuestion
 import com.learningapp.api.repository.*
+import com.learningapp.api.util.SecurityContextHelper
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.format.DateTimeFormatter
@@ -21,7 +22,8 @@ class AdminExamService(
     private val subjectRepository: SubjectRepository,
     private val lessonRepository: LessonRepository,
     private val quizAnswerRepository: QuizAnswerRepository,
-    private val quizAttemptRepository: QuizAttemptRepository
+    private val quizAttemptRepository: QuizAttemptRepository,
+    private val systemLogService: SystemLogService
 ) {
     private val displayDateFormatter = DateTimeFormatter.ofPattern("d/M/yyyy")
 
@@ -116,16 +118,28 @@ class AdminExamService(
     fun createExam(request: CreateOrUpdateExamRequest): AdminExamDetailResponse {
         validateExamRequest(request)
 
+        val actorId = SecurityContextHelper.getCurrentUserId()
         val newQuizSet = QuizSet(
             subjectId = request.subjectId,
             title = request.title.trim(),
             totalQuestions = request.questions.size,
-            timeLimit = request.timeLimit
+            timeLimit = request.timeLimit,
+            createdBy = actorId,
+            updatedBy = actorId
         )
         val savedQuizSet = quizSetRepository.save(newQuizSet)
         val quizSetId = savedQuizSet.id ?: throw IllegalStateException("Lưu đề thi thất bại!")
 
         saveQuestionsAndOptions(quizSetId, request.subjectId, request.questions)
+
+        systemLogService?.recordLog(
+            module = "EXAM",
+            action = "CREATE",
+            description = "Tạo đề thi mới \"${savedQuizSet.title}\" (${request.questions.size} câu hỏi)",
+            targetType = "QUIZ_SET",
+            targetId = quizSetId,
+            targetLabel = savedQuizSet.title
+        )
 
         return getExamDetail(quizSetId)
     }
@@ -145,6 +159,7 @@ class AdminExamService(
         existingQuizSet.subjectId = request.subjectId
         existingQuizSet.timeLimit = request.timeLimit
         existingQuizSet.totalQuestions = request.questions.size
+        existingQuizSet.updatedBy = SecurityContextHelper.getCurrentUserId()
         quizSetRepository.saveAndFlush(existingQuizSet)
 
         // Lấy danh sách câu hỏi cũ của đề này để quản lý dọn dẹp
@@ -182,6 +197,7 @@ class AdminExamService(
                 existingQuestion.lessonId = qDto.lessonId
                 existingQuestion.content = qDto.content.trim()
                 existingQuestion.explanation = qDto.explanation?.trim()
+                existingQuestion.updatedBy = SecurityContextHelper.getCurrentUserId()
                 val savedQ = questionRepository.saveAndFlush(existingQuestion)
                 questionId = savedQ.id!!
 
@@ -219,11 +235,14 @@ class AdminExamService(
                 questionOptionRepository.saveAllAndFlush(optionsToSave)
             } else {
                 // Tạo mới câu hỏi
+                val actorId = SecurityContextHelper.getCurrentUserId()
                 val newQuestion = Question(
                     subjectId = request.subjectId,
                     lessonId = qDto.lessonId,
                     content = qDto.content.trim(),
-                    explanation = qDto.explanation?.trim()
+                    explanation = qDto.explanation?.trim(),
+                    createdBy = actorId,
+                    updatedBy = actorId
                 )
                 val savedQuestion = questionRepository.saveAndFlush(newQuestion)
                 questionId = savedQuestion.id ?: throw IllegalStateException("Lưu câu hỏi thất bại!")
@@ -263,6 +282,15 @@ class AdminExamService(
             }
         }
 
+        systemLogService?.recordLog(
+            module = "EXAM",
+            action = "UPDATE",
+            description = "Cập nhật đề thi \"${existingQuizSet.title}\" (${request.questions.size} câu hỏi)",
+            targetType = "QUIZ_SET",
+            targetId = id,
+            targetLabel = existingQuizSet.title
+        )
+
         return getExamDetail(id)
     }
 
@@ -298,6 +326,8 @@ class AdminExamService(
         quizSetQuestionRepository.deleteByQuizSetIdIn(ids)
 
         // 4. Xóa đề thi trong quiz_sets
+        val examSnapshots = quizSetRepository.findAllById(ids)
+        val examLabels = examSnapshots.joinToString(", ") { it.title }.ifEmpty { "${ids.size} đề thi" }.take(255)
         quizSetRepository.deleteAllById(ids)
         quizSetRepository.flush()
 
@@ -311,6 +341,16 @@ class AdminExamService(
             }
         }
 
+        systemLogService?.recordLog(
+            module = "EXAM",
+            action = if (ids.size == 1) "DELETE" else "BULK_DELETE",
+            description = "Xóa ${ids.size} đề thi: $examLabels",
+            targetType = "QUIZ_SET",
+            targetId = if (ids.size == 1) ids.first() else null,
+            targetLabel = examLabels,
+            metadata = """{"count":${ids.size}}"""
+        )
+
         val message = if (ids.size == 1) "Đã xóa đề thi thành công!" else "Đã xóa ${ids.size} đề thi thành công!"
         return ApiResponse(success = true, message = message)
     }
@@ -320,6 +360,7 @@ class AdminExamService(
      */
     private fun saveQuestionsAndOptions(quizSetId: UUID, subjectId: UUID, questions: List<QuestionDTO>) {
         val setQuestions = mutableListOf<QuizSetQuestion>()
+        val actorId = SecurityContextHelper.getCurrentUserId()
         questions.forEachIndexed { index, qDto ->
             val questionOrder = index + 1
 
@@ -328,7 +369,9 @@ class AdminExamService(
                 subjectId = subjectId,
                 lessonId = qDto.lessonId,
                 content = qDto.content.trim(),
-                explanation = qDto.explanation?.trim()
+                explanation = qDto.explanation?.trim(),
+                createdBy = actorId,
+                updatedBy = actorId
             )
             val savedQuestion = questionRepository.save(questionEntity)
             val questionId = savedQuestion.id ?: throw IllegalStateException("Lưu câu hỏi thất bại!")

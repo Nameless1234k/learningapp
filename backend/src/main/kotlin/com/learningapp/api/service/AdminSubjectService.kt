@@ -8,6 +8,7 @@ import com.learningapp.api.repository.LessonRepository
 import com.learningapp.api.repository.QuestionRepository
 import com.learningapp.api.repository.QuizSetRepository
 import com.learningapp.api.repository.SubjectRepository
+import com.learningapp.api.util.SecurityContextHelper
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -18,7 +19,8 @@ class AdminSubjectService(
     private val lessonRepository: LessonRepository,
     private val questionRepository: QuestionRepository,
     private val quizSetRepository: QuizSetRepository,
-    private val documentRepository: DocumentRepository
+    private val documentRepository: DocumentRepository,
+    private val systemLogService: SystemLogService
 ) {
     /**
      * Lấy danh sách môn học kèm tìm kiếm
@@ -51,12 +53,24 @@ class AdminSubjectService(
         val maxOrder = subjectRepository.findMaxDisplayOrder() ?: 0
         val nextOrder = maxOrder + 1
 
+        val actorId = SecurityContextHelper.getCurrentUserId()
         val subject = Subject(
             code = trimmedCode,
             name = trimmedName,
-            displayOrder = nextOrder
+            displayOrder = nextOrder,
+            createdBy = actorId,
+            updatedBy = actorId
         )
-        return subjectRepository.save(subject)
+        val saved = subjectRepository.save(subject)
+        systemLogService?.recordLog(
+            module = "SUBJECT",
+            action = "CREATE",
+            description = "Thêm môn học mới: ${saved.name} (${saved.code})",
+            targetType = "SUBJECT",
+            targetId = saved.id,
+            targetLabel = "${saved.code} - ${saved.name}"
+        )
+        return saved
     }
 
     /**
@@ -83,7 +97,17 @@ class AdminSubjectService(
         subject.code = trimmedCode
         subject.name = trimmedName
         subject.displayOrder = request.displayOrder
-        return subjectRepository.save(subject)
+        subject.updatedBy = SecurityContextHelper.getCurrentUserId()
+        val saved = subjectRepository.save(subject)
+        systemLogService?.recordLog(
+            module = "SUBJECT",
+            action = "UPDATE",
+            description = "Cập nhật môn học: ${saved.name} (${saved.code})",
+            targetType = "SUBJECT",
+            targetId = saved.id,
+            targetLabel = "${saved.code} - ${saved.name}"
+        )
+        return saved
     }
 
     /**
@@ -115,11 +139,22 @@ class AdminSubjectService(
             throw IllegalArgumentException("Không thể xóa môn học này vì hiện có $docCount tài liệu đang thuộc về môn!")
         }
 
+        val snapshot = subjectRepository.findById(id).orElse(null)
         subjectRepository.deleteById(id)
         subjectRepository.flush()
 
         // Tự động đánh lại số thứ tự liên tục 1, 2, 3... cho các môn còn lại
         reindexSubjects()
+
+        val label = snapshot?.let { "${it.code} - ${it.name}" } ?: id.toString()
+        systemLogService?.recordLog(
+            module = "SUBJECT",
+            action = "DELETE",
+            description = "Xóa môn học: $label",
+            targetType = "SUBJECT",
+            targetId = id,
+            targetLabel = label
+        )
 
         return ApiResponse(true, "Đã xóa môn học và đánh lại số thứ tự thành công.")
     }

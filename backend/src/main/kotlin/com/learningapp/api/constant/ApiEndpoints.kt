@@ -39,8 +39,10 @@ object ApiEndpoints {
         const val USERS = "$BASE/users"
         const val SUBJECTS = "$BASE/subjects"
         const val LESSONS = "$BASE/lessons"
+        const val DOCUMENTS = "$BASE/documents"
         const val EXAMS = "$BASE/exams"
         const val NOTIFICATIONS = "$BASE/notifications"
+        const val SYSTEM_LOGS = "$BASE/system-logs"
     }
 
     object UserProfile {

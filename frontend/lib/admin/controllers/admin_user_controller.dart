@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../utils/app_validator.dart';
 import '../models/admin_user_model.dart';
 import '../services/admin_api_service.dart';
 
@@ -42,25 +43,36 @@ class AdminUserController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  int _roleRank(String role) {
+    switch (role.trim().toUpperCase()) {
+      case 'ADMIN':
+        return 0;
+      case 'LECTURER':
+        return 1;
+      default:
+        return 2;
+    }
+  }
+
   /// Danh sách người dùng sau khi áp dụng bộ lọc và sắp xếp nghiệp vụ
   List<AdminUserModel> get filteredUsers {
     List<AdminUserModel> list = _allUsers;
     if (_selectedRoleFilter != 'Tất cả') {
-      list = list.where((u) => u.role.toUpperCase() == _selectedRoleFilter.toUpperCase()).toList();
+      final targetRole = _selectedRoleFilter == 'Giảng viên'
+          ? 'LECTURER'
+          : _selectedRoleFilter.toUpperCase();
+      list = list.where((u) => u.role.toUpperCase() == targetRole).toList();
     } else {
       list = List.from(list);
     }
 
     // Sắp xếp:
-    // 1. Tài khoản ADMIN luôn nằm lên đầu tiên (vị trí số 1)
-    // 2. Các tài khoản người dùng sắp xếp theo ngày tạo sớm nhất nằm ở vị trí thứ 2 và tăng dần
+    // 1. ADMIN -> 2. LECTURER -> 3. USER
+    // 4. Cùng vai trò: Sắp xếp theo ngày tạo sớm nhất lên trước (tăng dần)
     list.sort((a, b) {
-      final aIsAdmin = a.role.toUpperCase() == 'ADMIN';
-      final bIsAdmin = b.role.toUpperCase() == 'ADMIN';
-      if (aIsAdmin && !bIsAdmin) return -1;
-      if (!aIsAdmin && bIsAdmin) return 1;
+      final rankCmp = _roleRank(a.role).compareTo(_roleRank(b.role));
+      if (rankCmp != 0) return rankCmp;
 
-      // Cùng là ADMIN hoặc cùng là USER: Sắp xếp theo ngày tạo sớm nhất lên trước (tăng dần)
       final parseA = DateTime.tryParse(a.createdAt);
       final parseB = DateTime.tryParse(b.createdAt);
       if (parseA != null && parseB != null) {
@@ -189,5 +201,58 @@ class AdminUserController extends ChangeNotifier {
     _selectedIds.clear();
     notifyListeners();
     return count;
+  }
+
+  /// Lấy đúng 1 tài khoản (không phải ADMIN) đang chọn để phân quyền
+  AdminUserModel getSingleSelectedUserForRoleChange() {
+    final validIds = validSelectedNonAdminIds;
+    if (validIds.isEmpty) {
+      throw Exception('Vui lòng chọn 1 tài khoản (không phải Quản trị viên) để phân quyền!');
+    }
+    if (validIds.length > 1) {
+      throw Exception('Vui lòng chỉ chọn đúng 1 tài khoản để phân quyền!');
+    }
+    return _allUsers.firstWhere((u) => u.id == validIds.first);
+  }
+
+  /// Tạo tài khoản mới (Giảng viên hoặc Học viên) - tái sử dụng AppValidator chuẩn MVC
+  Future<void> createUser({
+    required String firstName,
+    required String lastName,
+    required String email,
+    String? phone,
+    required String password,
+    required String confirmPassword,
+    required String role,
+    String? currentKeyword,
+  }) async {
+    final validationError = AppValidator.validateNames(firstName, lastName) ??
+        AppValidator.validateEmail(email) ??
+        AppValidator.validatePhone(phone) ??
+        AppValidator.validatePassword(password, confirmPassword: confirmPassword, minLength: 8);
+    if (validationError != null) {
+      throw Exception(validationError);
+    }
+
+    await _apiService.createUser(
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      phone: phone,
+      password: password,
+      confirmPassword: confirmPassword,
+      role: role,
+    );
+    await loadUsers(keyword: currentKeyword);
+  }
+
+  /// Cập nhật vai trò tài khoản (USER <-> LECTURER)
+  Future<void> updateUserRole({
+    required String id,
+    required String role,
+    String? currentKeyword,
+  }) async {
+    await _apiService.updateUserRole(id, role);
+    await loadUsers(keyword: currentKeyword);
   }
 }

@@ -72,6 +72,17 @@ class AuthController(
             return ResponseEntity.status(401).body(ApiResponse(false, "Phiên đăng nhập đã hết hạn hoặc máy chủ đã khởi động lại!"))
         }
         val email = jwtUtil.extractEmail(token)
-        return ResponseEntity.ok(mapOf("valid" to true, "email" to email))
+            ?: return ResponseEntity.status(401).body(ApiResponse(false, "Token không hợp lệ!"))
+        val activeUser = authService.findActiveUserByEmail(email)
+            ?: return ResponseEntity.status(401).body(ApiResponse(false, "Tài khoản không tồn tại hoặc đã bị khóa!"))
+
+        return ResponseEntity.ok(
+            mapOf(
+                "valid" to true,
+                "email" to activeUser.email,
+                "role" to activeUser.role,
+                "fullName" to "${activeUser.lastName} ${activeUser.firstName}".trim()
+            )
+        )
     }
 }

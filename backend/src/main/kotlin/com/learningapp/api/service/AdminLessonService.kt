@@ -8,6 +8,7 @@ import com.learningapp.api.repository.DocumentRepository
 import com.learningapp.api.repository.LessonRepository
 import com.learningapp.api.repository.SubjectRepository
 import com.learningapp.api.util.FileStorageHelper
+import com.learningapp.api.util.SecurityContextHelper
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.springframework.stereotype.Service
@@ -22,11 +23,10 @@ import java.util.UUID
 class AdminLessonService(
     private val lessonRepository: LessonRepository,
     private val subjectRepository: SubjectRepository,
-    private val documentRepository: DocumentRepository
+    private val documentRepository: DocumentRepository,
+    private val systemLogService: SystemLogService
 ) {
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-    private val maxFileSize = 200L * 1024 * 1024 // 200 MB
-    private val uploadDir: File get() = FileStorageHelper.uploadDir
 
     /**
      * Tự động trích xuất tổng số trang (total_pages) của file PDF bằng Apache PDFBox
@@ -122,14 +122,27 @@ class AdminLessonService(
         }
 
         val formattedTitle = formatLessonTitle(lessonNo, trimmedTitle)
+        val actorId = SecurityContextHelper.getCurrentUserId()
 
         val newLesson = Lesson(
             subjectId = subjectId,
             documentId = savedDoc?.id,
             lessonNo = lessonNo,
-            title = formattedTitle
+            title = formattedTitle,
+            createdBy = actorId,
+            updatedBy = actorId
         )
         val savedLesson = lessonRepository.save(newLesson)
+
+        val fileDesc = if (savedDoc != null) " (kèm tài liệu ${savedDoc.fileName})" else ""
+        systemLogService?.recordLog(
+            module = "LESSON",
+            action = "CREATE",
+            description = "Thêm bài học \"${savedLesson.title}\" thuộc môn ${subject.name}$fileDesc",
+            targetType = "LESSON",
+            targetId = savedLesson.id,
+            targetLabel = savedLesson.title
+        )
 
         val (createdSizeBytes, createdSizeMb) = calculateFileSize(savedDoc)
         return AdminLessonResponse(
@@ -239,9 +252,10 @@ class AdminLessonService(
         }
 
         // 7. Lưu bài đang sửa (lúc này lesson chiếm lessonNo mới và giải phóng oldLessonNo)
+        lesson.updatedBy = SecurityContextHelper.getCurrentUserId()
         val savedLesson = lessonRepository.saveAndFlush(lesson)
 
-        if (oldDocIdToDelete != null) {
+        if (oldDocIdToDelete != null && lessonRepository.countByDocumentId(oldDocIdToDelete) == 0L) {
             deleteDocumentAndFile(oldDocIdToDelete)
         }
 
@@ -254,6 +268,15 @@ class AdminLessonService(
 
         val doc = savedLesson.documentId?.let { documentRepository.findById(it).orElse(null) }
         val (updatedSizeBytes, updatedSizeMb) = calculateFileSize(doc)
+
+        systemLogService?.recordLog(
+            module = "LESSON",
+            action = "UPDATE",
+            description = "Cập nhật bài học \"${savedLesson.title}\" (môn ${subject.name})",
+            targetType = "LESSON",
+            targetId = savedLesson.id,
+            targetLabel = savedLesson.title
+        )
 
         return AdminLessonResponse(
             id = savedLesson.id!!,
@@ -283,29 +306,90 @@ class AdminLessonService(
         }
 
         val docId = lesson.documentId
+        val lessonTitle = lesson.title
         lessonRepository.delete(lesson)
         lessonRepository.flush()
 
-        if (docId != null) {
+        if (docId != null && lessonRepository.countByDocumentId(docId) == 0L) {
             deleteDocumentAndFile(docId)
         }
+
+        systemLogService.recordLog(
+            module = "LESSON",
+            action = "DELETE",
+            description = "Xóa bài học \"$lessonTitle\"",
+            targetType = "LESSON",
+            targetId = id,
+            targetLabel = lessonTitle
+        )
 
         return ApiResponse(true, "Đã xóa bài học thành công.")
     }
 
+    /**
+     * Gắn hoặc gỡ tài liệu PDF có sẵn từ kho tài liệu vào bài học
+     */
+    @Transactional
+    fun attachDocument(lessonId: UUID, documentId: UUID?): AdminLessonResponse {
+        val lesson = lessonRepository.findById(lessonId).orElseThrow {
+            IllegalArgumentException("Không tìm thấy bài học với ID: $lessonId")
+        }
+        val subject = subjectRepository.findById(lesson.subjectId).orElseThrow {
+            IllegalArgumentException("Không tìm thấy môn học liên kết!")
+        }
+
+        val doc = if (documentId != null) {
+            val found = documentRepository.findById(documentId).orElseThrow {
+                IllegalArgumentException("Không tìm thấy tài liệu với ID: $documentId")
+            }
+            if (found.subjectId != lesson.subjectId) {
+                throw IllegalArgumentException("Tài liệu không thuộc cùng môn học với bài học này!")
+            }
+            found
+        } else {
+            null
+        }
+
+        lesson.documentId = doc?.id
+        lesson.updatedBy = SecurityContextHelper.getCurrentUserId()
+        val savedLesson = lessonRepository.saveAndFlush(lesson)
+
+        val actionDesc = if (doc != null) {
+            "Gắn tài liệu \"${doc.fileName}\" vào bài học \"${savedLesson.title}\""
+        } else {
+            "Gỡ tài liệu khỏi bài học \"${savedLesson.title}\""
+        }
+        systemLogService.recordLog(
+            module = "LESSON",
+            action = "UPDATE",
+            description = actionDesc,
+            targetType = "LESSON",
+            targetId = savedLesson.id,
+            targetLabel = savedLesson.title
+        )
+
+        val (sizeBytes, sizeMb) = calculateFileSize(doc)
+        return AdminLessonResponse(
+            id = savedLesson.id!!,
+            subjectId = savedLesson.subjectId,
+            subjectName = subject.name,
+            subjectCode = subject.code,
+            subjectDisplayOrder = subject.displayOrder,
+            documentId = doc?.id,
+            fileName = doc?.fileName,
+            filePath = doc?.filePath,
+            fileSizeBytes = sizeBytes,
+            fileSizeMb = sizeMb,
+            totalPages = doc?.totalPages,
+            lessonNo = savedLesson.lessonNo,
+            title = savedLesson.title,
+            createdAt = savedLesson.createdAt.format(dateFormatter)
+        )
+    }
+
     private fun deleteDocumentAndFile(docId: UUID) {
         val oldDoc = documentRepository.findById(docId).orElse(null)
-        val oldFilePath = oldDoc?.filePath
-        if (oldFilePath != null) {
-            val cleanPath = oldFilePath.trim()
-                .removePrefix("/")
-                .removePrefix("api/documents/files/")
-                .removePrefix("documents/files/")
-            val targetFile = File(uploadDir, cleanPath)
-            if (targetFile.canonicalFile.toPath().startsWith(uploadDir.canonicalFile.toPath()) && targetFile.isFile) {
-                targetFile.delete()
-            }
-        }
+        FileStorageHelper.deletePhysicalFile(oldDoc?.filePath)
         documentRepository.deleteById(docId)
     }
 
@@ -315,44 +399,25 @@ class AdminLessonService(
     }
 
     /**
-     * Hàm phụ trợ xử lý upload, tự động đếm số trang PDF và kiểm tra định dạng file
+     * Hàm phụ trợ xử lý upload (tái sử dụng FileStorageHelper.validateAndStorePdf), tự động đếm số trang PDF
      */
     private fun handleFileUpload(file: MultipartFile, subjectCode: String, subjectId: UUID): Document {
-        val originalName = file.originalFilename ?: "tailieu.pdf"
-
-        // 1. Kiểm tra định dạng PDF
-        if (!originalName.lowercase().endsWith(".pdf")) {
-            throw IllegalArgumentException("Chỉ chấp nhận file định dạng PDF!")
-        }
-
-        // 2. Kiểm tra dung lượng tối đa 200MB theo sơ đồ đặc tả
-        if (file.size > maxFileSize) {
-            throw IllegalArgumentException("chỉ chấp nhận file PDF tối đa 200 MB")
-        }
-
-        // 3. Tạo thư mục con theo mã môn học
-        val subDir = File(uploadDir, subjectCode)
-        if (!subDir.exists()) {
-            subDir.mkdirs()
-        }
-
-        // Đặt tên file duy nhất tránh ghi đè
-        val sanitizedOriginal = originalName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val finalFileName = "${System.currentTimeMillis()}_$sanitizedOriginal"
-        val destFile = File(subDir, finalFileName)
-        file.transferTo(destFile)
+        val (destFile, originalName, publicPath) = FileStorageHelper.validateAndStorePdf(file, subjectCode)
 
         // Tự động đếm số trang PDF của tệp vừa tải lên
         val pageCount = extractPdfTotalPages(destFile)
 
-        // 4. Lưu thực thể Document vào CSDL kèm total_pages tự động
+        // Lưu thực thể Document vào CSDL kèm total_pages tự động
+        val actorId = SecurityContextHelper.getCurrentUserId()
         val document = Document(
             subjectId = subjectId,
             fileName = originalName,
-            filePath = "/api/documents/files/$subjectCode/$finalFileName",
+            filePath = publicPath,
             totalPages = pageCount,
             createdAt = LocalDateTime.now(),
-            updatedAt = LocalDateTime.now()
+            updatedAt = LocalDateTime.now(),
+            createdBy = actorId,
+            updatedBy = actorId
         )
         return documentRepository.save(document)
     }

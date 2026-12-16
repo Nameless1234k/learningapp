@@ -17,7 +17,8 @@ import java.util.UUID
  */
 @Service
 class NotificationService(
-    private val notificationRepository: NotificationRepository
+    private val notificationRepository: NotificationRepository,
+    private val systemLogService: SystemLogService
 ) {
 
     /**
@@ -131,6 +132,14 @@ class NotificationService(
             )
         }
         notificationRepository.saveAll(notifications)
+        systemLogService?.recordLog(
+            module = "NOTIFICATION",
+            action = "SEND_NOTIFICATION",
+            description = "Gửi thông báo [$safeType] \"$safeTitle\" tới ${notifications.size} tài khoản",
+            targetType = "NOTIFICATION",
+            targetLabel = safeTitle,
+            metadata = """{"type":"$safeType","count":${notifications.size}}"""
+        )
         return notifications.size
     }
 }

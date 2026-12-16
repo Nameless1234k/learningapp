@@ -1,5 +1,6 @@
 package com.learningapp.api.service
 
+import com.learningapp.api.dto.admin.AdminCreateUserRequest
 import com.learningapp.api.entity.QuizAttempt
 import com.learningapp.api.entity.User
 import com.learningapp.api.repository.NotificationRepository
@@ -13,10 +14,12 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.ArgumentMatchers.any
 import org.mockito.InjectMocks
 import org.mockito.Mock
 import org.mockito.Mockito.*
 import org.mockito.junit.jupiter.MockitoExtension
+import org.springframework.security.crypto.password.PasswordEncoder
 import java.time.LocalDateTime
 import java.util.*
 
@@ -43,6 +46,12 @@ class AdminUserServiceTest {
 
     @Mock
     private lateinit var passwordResetOtpRepository: PasswordResetOtpRepository
+
+    @Mock
+    private lateinit var passwordEncoder: PasswordEncoder
+
+    @Mock
+    private lateinit var systemLogService: SystemLogService
 
     @InjectMocks
     private lateinit var adminUserService: AdminUserService
@@ -190,5 +199,100 @@ class AdminUserServiceTest {
         verify(userSettingRepository).deleteByUserIdIn(listOf(userId))
         verify(passwordResetOtpRepository).deleteByUserIdIn(listOf(userId))
         verify(userRepository).deleteById(userId)
+    }
+
+    @Test
+    @DisplayName("TC-ADMIN-USER-07: getUsers sắp xếp ADMIN -> LECTURER -> USER")
+    fun testGetUsers_SortingWithLecturer() {
+        val user = User(
+            id = UUID.randomUUID(),
+            lastName = "Hoc",
+            firstName = "Vien",
+            email = "u@gmail.com",
+            passwordHash = "h",
+            role = "USER",
+            createdAt = LocalDateTime.now().minusDays(20)
+        )
+        val lecturer = User(
+            id = UUID.randomUUID(),
+            lastName = "Giang",
+            firstName = "Vien",
+            email = "gv@gmail.com",
+            passwordHash = "h",
+            role = "LECTURER",
+            createdAt = LocalDateTime.now().minusDays(5)
+        )
+        val admin = User(
+            id = UUID.randomUUID(),
+            lastName = "Quan",
+            firstName = "Tri",
+            email = "ad@gmail.com",
+            passwordHash = "h",
+            role = "ADMIN",
+            createdAt = LocalDateTime.now().minusDays(1)
+        )
+
+        `when`(userRepository.findAll()).thenReturn(listOf(user, lecturer, admin))
+
+        val result = adminUserService.getUsers(null)
+        assertEquals(listOf("ADMIN", "LECTURER", "USER"), result.map { it.role })
+    }
+
+    @Test
+    @DisplayName("TC-ADMIN-USER-08: createUser tạo tài khoản LECTURER thành công và chặn tạo vai trò ADMIN")
+    fun testCreateUser_LecturerAndRejectAdmin() {
+        val req = AdminCreateUserRequest(
+            firstName = "Lan",
+            lastName = "Nguyen",
+            email = "lan.gv@gmail.com",
+            phone = "0912345678",
+            password = "Password@123",
+            confirmPassword = "Password@123",
+            role = "LECTURER"
+        )
+        `when`(userRepository.findByEmail("lan.gv@gmail.com")).thenReturn(null)
+        `when`(passwordEncoder.encode("Password@123")).thenReturn("hashed_pw")
+        `when`(userRepository.save(any(User::class.java))).thenAnswer {
+            val u = it.arguments[0] as User
+            u.copy(id = UUID.randomUUID())
+        }
+
+        val created = adminUserService.createUser(req)
+        assertEquals("LECTURER", created.role)
+        assertEquals("lan.gv@gmail.com", created.email)
+        assertTrue(created.isActive)
+
+        val mismatchReq = req.copy(confirmPassword = "Different@123")
+        val exMismatch = assertThrows(IllegalArgumentException::class.java) {
+            adminUserService.createUser(mismatchReq)
+        }
+        assertEquals("Mật khẩu xác nhận không khớp", exMismatch.message)
+
+        val badReq = req.copy(role = "ADMIN")
+        val ex = assertThrows(IllegalArgumentException::class.java) {
+            adminUserService.createUser(badReq)
+        }
+        assertEquals("Vai trò chỉ được phép là USER hoặc LECTURER!", ex.message)
+    }
+
+    @Test
+    @DisplayName("TC-ADMIN-USER-09: updateUserRole chuyển đổi USER <-> LECTURER và bảo vệ tài khoản ADMIN")
+    fun testUpdateUserRole() {
+        val userId = UUID.randomUUID()
+        val user = User(id = userId, lastName = "Tran", firstName = "Binh", email = "binh@edu.vn", passwordHash = "h", role = "USER")
+        `when`(userRepository.findById(userId)).thenReturn(Optional.of(user))
+        `when`(userRepository.save(user)).thenReturn(user)
+
+        val promoted = adminUserService.updateUserRole(userId, "LECTURER")
+        assertEquals("LECTURER", promoted.role)
+
+        val adminId = UUID.randomUUID()
+        val admin = User(id = adminId, lastName = "Admin", firstName = "Root", email = "root@edu.vn", passwordHash = "h", role = "ADMIN")
+        `when`(userRepository.findById(adminId)).thenReturn(Optional.of(admin))
+
+        val ex = assertThrows(IllegalArgumentException::class.java) {
+            adminUserService.updateUserRole(adminId, "LECTURER")
+        }
+        assertEquals("Không thể thay đổi vai trò của tài khoản Quản trị viên (ADMIN)!", ex.message)
     }
 }

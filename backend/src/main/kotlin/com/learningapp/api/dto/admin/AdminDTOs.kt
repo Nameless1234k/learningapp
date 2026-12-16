@@ -18,6 +18,20 @@ data class UpdateUserStatusRequest(
     val isActive: Boolean
 )
 
+data class AdminCreateUserRequest(
+    val firstName: String,
+    val lastName: String,
+    val email: String,
+    val phone: String? = null,
+    val password: String,
+    val confirmPassword: String,
+    val role: String = "LECTURER"
+)
+
+data class UpdateUserRoleRequest(
+    val role: String
+)
+
 data class BulkUserStatusRequest(
     val ids: List<UUID>,
     val isActive: Boolean

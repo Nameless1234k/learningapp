@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'admin/screens/admin_layout.dart';
 import 'admin/screens/admin_login_screen.dart';
+import 'lecturer/screens/lecturer_layout.dart';
 import 'services/user_session.dart';
 import 'widgets/auth_wrapper.dart';
 
@@ -16,7 +17,7 @@ class AdminApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Hệ Thống Quản Trị - Learning App',
+      title: 'Cổng Quản Trị & Giảng Viên - Learning App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -26,11 +27,13 @@ class AdminApp extends StatelessWidget {
         useMaterial3: true,
         fontFamily: 'Roboto',
       ),
-      // AuthWrapper bảo vệ trang Admin: Tự động giữ phiên khi F5 nếu là ADMIN
-      home: const AuthWrapper(
-        requiredRole: 'ADMIN',
-        authenticatedScreen: AdminLayout(),
-        unauthenticatedScreen: AdminLoginScreen(),
+      // AuthWrapper bảo vệ cổng Web: ADMIN -> Giao diện Quản trị tài khoản & Lịch sử; LECTURER -> Giao diện Giảng viên
+      home: AuthWrapper(
+        allowedRoles: const ['ADMIN', 'LECTURER'],
+        authenticatedBuilder: (_) => UserSession.isAdmin
+            ? const AdminLayout()
+            : const LecturerLayout(),
+        unauthenticatedScreen: const AdminLoginScreen(),
       ),
     );
   }

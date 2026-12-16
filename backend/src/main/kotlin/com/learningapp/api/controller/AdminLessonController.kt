@@ -3,6 +3,7 @@ package com.learningapp.api.controller
 import com.learningapp.api.constant.ApiEndpoints
 import com.learningapp.api.dto.ApiResponse
 import com.learningapp.api.dto.admin.AdminLessonResponse
+import com.learningapp.api.dto.admin.AttachLessonDocumentRequest
 import com.learningapp.api.service.AdminLessonService
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -47,6 +48,14 @@ class AdminLessonController(
     ): ResponseEntity<AdminLessonResponse> {
         val response = adminLessonService.updateLesson(id, title, subjectId, lessonNo, file, removeFile)
         return ResponseEntity.ok(response)
+    }
+
+    @PutMapping("/{id}/document")
+    fun attachDocument(
+        @PathVariable id: UUID,
+        @RequestBody request: AttachLessonDocumentRequest
+    ): ResponseEntity<AdminLessonResponse> {
+        return ResponseEntity.ok(adminLessonService.attachDocument(id, request.documentId))
     }
 
     @DeleteMapping("/{id}")

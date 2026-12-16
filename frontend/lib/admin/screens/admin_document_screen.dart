@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../controllers/admin_document_controller.dart';
 import '../widgets/admin_document_lesson_table.dart';
+import '../widgets/admin_document_library_table.dart';
 import '../widgets/admin_document_subject_table.dart';
 import '../widgets/admin_hover_button.dart';
 import '../widgets/admin_responsive_toolbar.dart';
 import '../widgets/admin_search_bar.dart';
 import '../widgets/delete_confirm_dialog.dart';
+import '../widgets/document_dialog.dart';
 import '../widgets/lesson_dialog.dart';
 import '../widgets/subject_dialog.dart';
 import '../../utils/app_toast.dart';
@@ -51,20 +53,35 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
     AppToast.show(context, message, isError: isError);
   }
 
+  String get _currentTypeName {
+    if (_controller.isLessonTab) return 'bài học';
+    if (_controller.isSubjectTab) return 'môn học';
+    return 'tài liệu';
+  }
+
   // Action: Thêm
   Future<void> _handleAdd() async {
-    final isLesson = _controller.isLessonTab;
-    final typeName = isLesson ? 'bài học' : 'môn học';
+    final typeName = _currentTypeName;
 
-    if (isLesson) {
+    if (_controller.isLessonTab) {
       final result = await LessonDialog.show(
         context,
         subjects: _controller.subjects,
-        onSave: ({required title, required subjectId, required lessonNo, fileBytes, fileName, removeFile = false}) async {
+        availableDocuments: _controller.documents,
+        onSave: ({
+          required title,
+          required subjectId,
+          required lessonNo,
+          selectedDocumentId,
+          fileBytes,
+          fileName,
+          removeFile = false,
+        }) async {
           await _controller.createLesson(
             title: title,
             subjectId: subjectId,
             lessonNo: lessonNo,
+            selectedDocumentId: selectedDocumentId,
             fileBytes: fileBytes,
             fileName: fileName,
             currentKeyword: _searchController.text,
@@ -74,7 +91,7 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       if (result == true && mounted) {
         _showToast('Đã thêm $typeName thành công!');
       }
-    } else {
+    } else if (_controller.isSubjectTab) {
       final result = await SubjectDialog.show(
         context,
         onSave: (code, name, displayOrder) async {
@@ -82,6 +99,34 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
             code: code,
             name: name,
             displayOrder: displayOrder,
+            currentKeyword: _searchController.text,
+          );
+        },
+      );
+      if (result == true && mounted) {
+        _showToast('Đã thêm $typeName thành công!');
+      }
+    } else {
+      final result = await DocumentDialog.show(
+        context,
+        subjects: _controller.subjects,
+        lessons: _controller.lessons,
+        onSave: ({
+          required subjectId,
+          customFileName,
+          fileBytes,
+          fileName,
+          required selectedLessonIds,
+        }) async {
+          if (fileBytes == null || fileName == null) {
+            throw Exception('Vui lòng chọn file PDF tài liệu!');
+          }
+          await _controller.createDocument(
+            subjectId: subjectId,
+            fileBytes: fileBytes,
+            fileName: fileName,
+            customFileName: customFileName,
+            selectedLessonIds: selectedLessonIds,
             currentKeyword: _searchController.text,
           );
         },
@@ -102,10 +147,9 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       return;
     }
 
-    final isLesson = _controller.isLessonTab;
-    final typeName = isLesson ? 'bài học' : 'môn học';
+    final typeName = _currentTypeName;
 
-    if (isLesson) {
+    if (_controller.isLessonTab) {
       final lesson = _controller.lessons.where((l) => l.id == selectedId).firstOrNull;
       if (lesson == null) {
         _showToast('Không tìm thấy $typeName đã chọn!', isError: true);
@@ -114,13 +158,23 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       final result = await LessonDialog.show(
         context,
         subjects: _controller.subjects,
+        availableDocuments: _controller.documents,
         initialLesson: lesson,
-        onSave: ({required title, required subjectId, required lessonNo, fileBytes, fileName, removeFile = false}) async {
+        onSave: ({
+          required title,
+          required subjectId,
+          required lessonNo,
+          selectedDocumentId,
+          fileBytes,
+          fileName,
+          removeFile = false,
+        }) async {
           await _controller.updateLesson(
             id: lesson.id,
             title: title,
             subjectId: subjectId,
             lessonNo: lessonNo,
+            selectedDocumentId: selectedDocumentId,
             fileBytes: fileBytes,
             fileName: fileName,
             removeFile: removeFile,
@@ -131,7 +185,7 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       if (result == true && mounted) {
         _showToast('Đã cập nhật $typeName thành công!');
       }
-    } else {
+    } else if (_controller.isSubjectTab) {
       final subject = _controller.subjects.where((s) => s.id == selectedId).firstOrNull;
       if (subject == null) {
         _showToast('Không tìm thấy $typeName đã chọn!', isError: true);
@@ -153,13 +207,45 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       if (result == true && mounted) {
         _showToast('Đã cập nhật $typeName thành công!');
       }
+    } else {
+      final doc = _controller.documents.where((d) => d.id == selectedId).firstOrNull;
+      if (doc == null) {
+        _showToast('Không tìm thấy $typeName đã chọn!', isError: true);
+        return;
+      }
+      final result = await DocumentDialog.show(
+        context,
+        initialDocument: doc,
+        subjects: _controller.subjects,
+        lessons: _controller.lessons,
+        onSave: ({
+          required subjectId,
+          customFileName,
+          fileBytes,
+          fileName,
+          required selectedLessonIds,
+        }) async {
+          await _controller.updateDocument(
+            id: doc.id,
+            subjectId: subjectId,
+            customFileName: customFileName,
+            fileBytes: fileBytes,
+            fileName: fileName,
+            selectedLessonIds: selectedLessonIds,
+            currentKeyword: _searchController.text,
+          );
+        },
+      );
+      if (result == true && mounted) {
+        _showToast('Đã cập nhật $typeName thành công!');
+      }
     }
   }
 
   // Action: Xóa
   Future<void> _handleDelete() async {
     final count = _controller.selectedItemIds.length;
-    final typeName = _controller.isLessonTab ? 'bài học' : 'môn học';
+    final typeName = _currentTypeName;
 
     if (count == 0) {
       _showToast('Vui lòng chọn ít nhất 1 $typeName để xóa!', isError: true);
@@ -190,6 +276,7 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
       listenable: _controller,
       builder: (context, _) {
         final isLessonTab = _controller.isLessonTab;
+        final isSubjectTab = _controller.isSubjectTab;
 
         final isCompact = MediaQuery.sizeOf(context).width < 900;
 
@@ -202,17 +289,19 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Tiêu đề lớn & Phụ đề + Bộ đếm (chuẩn màu & vị trí như Quản trị tài khoản)
+              // 1. Tiêu đề lớn & Phụ đề + Bộ đếm
               AdminPageHeader(
-                title: 'Quản trị tài liệu',
-                subtitle: 'Quản lý môn học, danh sách bài học và tài liệu PDF đính kèm',
+                title: 'Quản trị học liệu',
+                subtitle: 'Quản lý môn học, danh sách bài học và thư viện tài liệu PDF',
                 countLabel: isLessonTab
                     ? '${_controller.lessons.length} bài học'
-                    : '${_controller.subjects.length} môn học',
+                    : (isSubjectTab
+                        ? '${_controller.subjects.length} môn học'
+                        : '${_controller.documents.length} tài liệu'),
               ),
               const SizedBox(height: 24),
 
-              // 2. Hai SubTab gạch dưới có hiệu ứng hover: Bài học | Môn học
+              // 2. Ba SubTab gạch dưới có hiệu ứng hover: Bài học | Môn học | Tài liệu PDF
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -232,19 +321,29 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                       isSelected: _controller.selectedSubTab == 1,
                       onTap: () => _onTabChanged(1),
                     ),
+                    const SizedBox(width: 28),
+                    _HoverUnderlineTab(
+                      index: 2,
+                      title: 'Tài liệu PDF',
+                      icon: Icons.picture_as_pdf_outlined,
+                      isSelected: _controller.selectedSubTab == 2,
+                      onTap: () => _onTabChanged(2),
+                    ),
                   ],
                 ),
               ),
               const Divider(height: 1, thickness: 1.5, color: Color(0xFFCBD5E1)),
               const SizedBox(height: 20),
 
-              // 3. Toolbar responsive: giữ nguyên vị trí 1 hàng trên màn rộng, tự fit/wrap khi thu phóng
+              // 3. Toolbar responsive
               AdminResponsiveToolbar(
                 actions: [
                   AdminHoverButton(
                     onTap: _handleAdd,
                     icon: Icons.add,
-                    label: isLessonTab ? 'Thêm bài học' : 'Thêm môn học',
+                    label: isLessonTab
+                        ? 'Thêm bài học'
+                        : (isSubjectTab ? 'Thêm môn học' : 'Thêm tài liệu'),
                     textColor: Colors.white,
                     backgroundColor: const Color(0xFF1E2238),
                     hoverBackgroundColor: const Color(0xFF334155),
@@ -275,11 +374,15 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                 ],
                 searchBar: AdminSearchBar(
                   controller: _searchController,
-                  hintText: isLessonTab ? 'Tìm kiếm theo tên bài học...' : 'Tìm kiếm theo tên hoặc mã môn học...',
+                  hintText: isLessonTab
+                      ? 'Tìm kiếm theo tên bài học...'
+                      : (isSubjectTab
+                          ? 'Tìm kiếm theo tên hoặc mã môn học...'
+                          : 'Tìm kiếm theo tên file tài liệu...'),
                   onSearch: (kw) => _controller.reloadCurrentTab(keyword: kw),
                   onClear: () => _controller.reloadCurrentTab(),
                 ),
-                filter: isLessonTab
+                filter: (isLessonTab || _controller.isDocumentTab)
                     ? AdminFilterDropdown<String>(
                         value: _controller.subjects.any((s) => s.id == _controller.selectedSubjectFilter)
                             ? _controller.selectedSubjectFilter
@@ -337,12 +440,20 @@ class _AdminDocumentScreenState extends State<AdminDocumentScreen> {
                                       onToggleItem: (id) => _controller.toggleItem(id),
                                       onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
                                     )
-                                  : AdminDocumentSubjectTable(
-                                      subjects: _controller.subjects,
-                                      selectedItemIds: _controller.selectedItemIds,
-                                      onToggleItem: (id) => _controller.toggleItem(id),
-                                      onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
-                                    ),
+                                  : (isSubjectTab
+                                      ? AdminDocumentSubjectTable(
+                                          subjects: _controller.subjects,
+                                          selectedItemIds: _controller.selectedItemIds,
+                                          onToggleItem: (id) => _controller.toggleItem(id),
+                                          onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
+                                        )
+                                      : AdminDocumentLibraryTable(
+                                          documents: _controller.documents,
+                                          lessons: _controller.lessons,
+                                          selectedItemIds: _controller.selectedItemIds,
+                                          onToggleItem: (id) => _controller.toggleItem(id),
+                                          onToggleSelectAll: (val) => _controller.toggleSelectAll(val),
+                                        )),
                             ),
                 ),
               ),

@@ -11,6 +11,8 @@ import java.util.UUID
 interface LessonRepository : JpaRepository<Lesson, UUID> {
     fun findBySubjectIdOrderByLessonNoAsc(subjectId: UUID): List<Lesson>
     fun countBySubjectId(subjectId: UUID): Long
+    fun countByDocumentId(documentId: UUID): Long
+    fun findByDocumentId(documentId: UUID): List<Lesson>
     fun findTopBySubjectIdOrderByLessonNoDesc(subjectId: UUID): Lesson?
     fun findBySubjectIdAndLessonNo(subjectId: UUID, lessonNo: Int): Lesson?
 

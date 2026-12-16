@@ -15,16 +15,21 @@ import '../services/user_session.dart';
 // =========================================================================================
 
 class AuthWrapper extends StatefulWidget {
-  final Widget authenticatedScreen;
+  final Widget? authenticatedScreen;
+  final Widget Function(BuildContext context)? authenticatedBuilder;
   final Widget unauthenticatedScreen;
-  final String? requiredRole; // 'ADMIN' hoặc 'USER' (null = chấp nhận mọi role đã đăng nhập)
+  final String? requiredRole; // 'ADMIN', 'LECTURER' hoặc 'USER' (null = chấp nhận mọi role đã đăng nhập)
+  final List<String>? allowedRoles;
 
   const AuthWrapper({
     super.key,
-    required this.authenticatedScreen,
+    this.authenticatedScreen,
+    this.authenticatedBuilder,
     required this.unauthenticatedScreen,
     this.requiredRole,
-  });
+    this.allowedRoles,
+  }) : assert(authenticatedScreen != null || authenticatedBuilder != null,
+            'Cần truyền authenticatedScreen hoặc authenticatedBuilder');
 
   @override
   State<AuthWrapper> createState() => _AuthWrapperState();
@@ -73,23 +78,37 @@ class _AuthWrapperState extends State<AuthWrapper> {
         }
 
         // BƯỚC 2: Kiểm tra phân quyền Role Guard nếu có yêu cầu
-        if (widget.requiredRole != null) {
-          final userRole = UserSession.currentRole?.toUpperCase();
+        final userRole = UserSession.currentRole?.toUpperCase();
+        if (widget.allowedRoles != null && widget.allowedRoles!.isNotEmpty) {
+          final allowed = widget.allowedRoles!.map((r) => r.toUpperCase()).toSet();
+          if (userRole == null || !allowed.contains(userRole)) {
+            return Theme(
+              data: ThemeData.light(),
+              child: widget.unauthenticatedScreen,
+            );
+          }
+        } else if (widget.requiredRole != null) {
           final requiredRoleUpper = widget.requiredRole!.toUpperCase();
 
-          // Nếu yêu cầu ADMIN nhưng tài khoản là USER -> Chặn lại và đẩy về unauthenticatedScreen
+          // Nếu yêu cầu ADMIN hoặc LECTURER mà role không khớp -> Chặn lại
           if (requiredRoleUpper == 'ADMIN' && userRole != 'ADMIN') {
-            return widget.unauthenticatedScreen;
+            return Theme(
+              data: ThemeData.light(),
+              child: widget.unauthenticatedScreen,
+            );
           }
-
-          // Nếu yêu cầu USER nhưng tài khoản là ADMIN -> Có thể cho phép hoặc chặn tùy chính sách
-          if (requiredRoleUpper == 'USER' && userRole == 'ADMIN') {
-            // Cho phép Admin xem trang người dùng bình thường
+          if (requiredRoleUpper == 'LECTURER' && userRole != 'LECTURER') {
+            return Theme(
+              data: ThemeData.light(),
+              child: widget.unauthenticatedScreen,
+            );
           }
         }
 
         // BƯỚC 3: Phiên đăng nhập hợp lệ và đúng quyền -> Hiển thị màn hình chính
-        return widget.authenticatedScreen;
+        return widget.authenticatedBuilder != null
+            ? widget.authenticatedBuilder!(context)
+            : widget.authenticatedScreen!;
       },
     );
   }

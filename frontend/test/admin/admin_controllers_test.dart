@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:learningapp/admin/controllers/admin_document_controller.dart';
 import 'package:learningapp/admin/controllers/admin_exam_controller.dart';
 import 'package:learningapp/admin/controllers/admin_user_controller.dart';
+import 'package:learningapp/admin/models/admin_document_model.dart';
 import 'package:learningapp/admin/models/admin_lesson_model.dart';
 import 'package:learningapp/admin/models/admin_subject_model.dart';
 import 'package:learningapp/admin/models/admin_user_model.dart';
@@ -233,6 +234,43 @@ void main() {
       expect(lessons[0].id, 'l_t1'); // Triết, Bài 1
       expect(lessons[1].id, 'l_t2'); // Triết, Bài 2
       expect(lessons[2].id, 'l_c1'); // CNXH, Bài 1
+    });
+
+    test('TC-CTRL-08B: sortDocuments sắp xếp tài liệu PDF theo ngày tạo tăng dần (tạo sớm nhất lên đầu)', () {
+      final dLate = AdminDocumentModel(
+        id: 'd3',
+        subjectId: 's1',
+        subjectName: 'Triết',
+        subjectCode: 'TRIET',
+        fileName: 'c_muon_nhat.pdf',
+        createdAt: '2026-12-16 14:30:00',
+        updatedAt: '',
+      );
+      final dEarly = AdminDocumentModel(
+        id: 'd1',
+        subjectId: 's1',
+        subjectName: 'Triết',
+        subjectCode: 'TRIET',
+        fileName: 'a_som_nhat.pdf',
+        createdAt: '2026-12-14 08:00:00',
+        updatedAt: '',
+      );
+      final dMid = AdminDocumentModel(
+        id: 'd2',
+        subjectId: 's1',
+        subjectName: 'Triết',
+        subjectCode: 'TRIET',
+        fileName: 'b_giua.pdf',
+        createdAt: '2026-12-15 10:15:00',
+        updatedAt: '',
+      );
+
+      final docs = [dLate, dEarly, dMid];
+      docController.sortDocuments(docs);
+
+      expect(docs[0].id, 'd1');
+      expect(docs[1].id, 'd2');
+      expect(docs[2].id, 'd3');
     });
 
     test('TC-CTRL-09: toggleItem và toggleSelectAll cập nhật chính xác danh sách được chọn', () {

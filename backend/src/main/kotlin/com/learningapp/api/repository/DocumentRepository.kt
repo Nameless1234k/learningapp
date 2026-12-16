@@ -2,6 +2,8 @@ package com.learningapp.api.repository
 
 import com.learningapp.api.entity.Document
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
@@ -23,4 +25,10 @@ import java.util.UUID
 @Repository
 interface DocumentRepository : JpaRepository<Document, UUID> {
     fun countBySubjectId(subjectId: UUID): Long
+
+    @Query("SELECT d FROM Document d WHERE " +
+           "(:subjectId IS NULL OR d.subjectId = :subjectId) AND " +
+           "(:keyword IS NULL OR :keyword = '' OR LOWER(d.fileName) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "ORDER BY d.createdAt ASC")
+    fun searchDocuments(@Param("subjectId") subjectId: UUID?, @Param("keyword") keyword: String?): List<Document>
 }

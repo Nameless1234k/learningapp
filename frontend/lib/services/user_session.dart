@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_endpoints.dart';
@@ -36,8 +37,14 @@ class UserSession {
   /// Kiểm tra xem người dùng có phải là Quản trị viên (ADMIN) không
   static bool get isAdmin => isLoggedIn && (currentRole?.toUpperCase() == 'ADMIN');
 
+  /// Kiểm tra xem người dùng có phải là Giảng viên (LECTURER) không
+  static bool get isLecturer => isLoggedIn && (currentRole?.toUpperCase() == 'LECTURER');
+
+  /// Kiểm tra xem tài khoản có quyền vào cổng Web quản trị/giảng viên không
+  static bool get canAccessPortal => isAdmin || isLecturer;
+
   /// Kiểm tra xem người dùng có phải là Học viên bình thường (USER) không
-  static bool get isUser => isLoggedIn && (currentRole?.toUpperCase() != 'ADMIN');
+  static bool get isUser => isLoggedIn && (currentRole?.toUpperCase() == 'USER');
 
   /// Khởi tạo và nạp phiên làm việc từ SharedPreferences/LocalStorage vào RAM
   static Future<void> init() async {
@@ -121,6 +128,26 @@ class UserSession {
       ).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
+        try {
+          final bodyStr = response.body;
+          if (bodyStr.trim().isNotEmpty) {
+            final decodedRaw = jsonDecode(bodyStr);
+            if (decodedRaw is Map<String, dynamic>) {
+              final serverRole = decodedRaw['role']?.toString().trim().toUpperCase();
+              final serverName = decodedRaw['fullName']?.toString().trim();
+              if (serverRole != null && serverRole.isNotEmpty && serverRole != currentRole?.toUpperCase()) {
+                currentRole = serverRole;
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString(_keyRole, serverRole);
+              }
+              if (serverName != null && serverName.isNotEmpty && serverName != currentFullName) {
+                currentFullName = serverName;
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString(_keyFullName, serverName);
+              }
+            }
+          }
+        } catch (_) {}
         return true;
       } else if (response.statusCode == 401) {
         // Backend đã khởi động lại hoặc Token hết hạn -> Xóa phiên đăng nhập

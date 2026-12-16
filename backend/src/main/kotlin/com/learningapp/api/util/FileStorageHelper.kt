@@ -1,5 +1,6 @@
 package com.learningapp.api.util
 
+import org.springframework.web.multipart.MultipartFile
 import java.io.File
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -9,13 +10,13 @@ import java.text.Normalizer
  * =========================================================================================
  * [TÊN FILE]: FileStorageHelper.kt
  * [VỊ TRÍ]: backend/src/main/kotlin/com/learningapp/api/util/FileStorageHelper.kt
- * [MỤC ĐÍCH]: Helper dùng chung quản lý việc định vị và tìm kiếm tệp tin PDF trên máy chủ.
- * - Tái sử dụng giữa AdminLessonService và DocumentFileController.
- * - Tự động nhận diện thư mục uploadDir ('uploads/documents' hoặc 'backend/uploads/documents').
- * - Tìm kiếm file theo đường dẫn tương đối, tên file gốc hoặc số thứ tự bài học chuẩn hóa NFC.
+ * [TẦNG KIẾN TRÚC]: Utility Helper (Ponytail DRY - Dùng chung cho Lesson, Document & Serve File)
+ * [MỤC ĐÍCH]: Quản lý tập trung lưu trữ, kiểm tra định dạng/dung lượng, định vị và xóa file PDF.
  * =========================================================================================
  */
 object FileStorageHelper {
+
+    const val MAX_PDF_FILE_SIZE: Long = 200L * 1024 * 1024 // 200 MB
 
     val uploadDir: File by lazy {
         val currentDir = File(System.getProperty("user.dir"))
@@ -83,5 +84,47 @@ object FileStorageHelper {
         val bytes = file.length()
         val mb = Math.round((bytes.toDouble() / (1024.0 * 1024.0)) * 10.0) / 10.0
         return Pair(bytes, mb)
+    }
+
+    /**
+     * Kiểm tra định dạng .pdf, giới hạn <= 200 MB và lưu MultipartFile vào thư mục môn học.
+     * Trả về Triple(destFile, originalName, publicFilePath).
+     */
+    fun validateAndStorePdf(file: MultipartFile, subjectCode: String): Triple<File, String, String> {
+        val originalName = file.originalFilename ?: "tailieu.pdf"
+        if (!originalName.lowercase().endsWith(".pdf")) {
+            throw IllegalArgumentException("Chỉ chấp nhận file định dạng PDF!")
+        }
+        if (file.size > MAX_PDF_FILE_SIZE) {
+            throw IllegalArgumentException("chỉ chấp nhận file PDF tối đa 200 MB")
+        }
+
+        val subDir = File(uploadDir, subjectCode)
+        if (!subDir.exists()) {
+            subDir.mkdirs()
+        }
+
+        val sanitizedOriginal = originalName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val finalFileName = "${System.currentTimeMillis()}_$sanitizedOriginal"
+        val destFile = File(subDir, finalFileName)
+        file.transferTo(destFile)
+
+        val publicPath = "/api/documents/files/$subjectCode/$finalFileName"
+        return Triple(destFile, originalName, publicPath)
+    }
+
+    /**
+     * Xóa tệp vật lý trên ổ đĩa một cách an toàn (chống Path Traversal).
+     */
+    fun deletePhysicalFile(filePath: String?) {
+        if (filePath.isNullOrBlank()) return
+        val cleanPath = filePath.trim()
+            .removePrefix("/")
+            .removePrefix("api/documents/files/")
+            .removePrefix("documents/files/")
+        val targetFile = File(uploadDir, cleanPath)
+        if (targetFile.canonicalFile.toPath().startsWith(uploadDir.canonicalFile.toPath()) && targetFile.isFile) {
+            targetFile.delete()
+        }
     }
 }
