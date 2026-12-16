@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/lesson_title_helper.dart';
 import '../models/admin_document_model.dart';
 import '../models/admin_lesson_model.dart';
 import '../models/admin_subject_model.dart';
@@ -331,7 +332,7 @@ class _DocumentDialogState extends State<DocumentDialog> {
                                     });
                                   },
                             title: Text(
-                              lesson.title,
+                              LessonTitleHelper.format(lesson.lessonNo, lesson.title),
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 13.5,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/subject_controller.dart';
 import '../models/lesson_model.dart';
+import '../utils/lesson_title_helper.dart';
 import '../widgets/app_refresh_indicator.dart';
 import 'pdf_viewer_screen.dart';
 
@@ -352,9 +353,9 @@ class SubjectDetailScreenState extends State<SubjectDetailScreen> {
             size: 22,
           ),
         ),
-        // Tiêu đề bài học: hiển thị số thứ tự bài và tiêu đề chi tiết
+        // Tiêu đề bài học theo 1 chuẩn duy nhất: "Bài X: ..." (không lặp tiền tố)
         title: Text(
-          'Bài ${lesson.lessonNo}. ${lesson.title}',
+          LessonTitleHelper.format(lesson.lessonNo, lesson.title),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
@@ -364,25 +365,31 @@ class SubjectDetailScreenState extends State<SubjectDetailScreen> {
         // Phụ đề: hiển thị thời gian học viên đã đọc thực tế (phút) và trạng thái
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 6.0),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // Hiển thị thời gian đã đọc thực tế
-              if (lesson.readingMinutes > 0) ...[
-                Icon(
-                  Icons.timer_outlined,
-                  size: 14,
-                  color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
+              if (lesson.readingMinutes > 0)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.timer_outlined,
+                      size: 14,
+                      color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Đã học ${lesson.readingMinutes} phút',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  'Đã học ${lesson.readingMinutes} phút',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? const Color(0xFF94A3B8) : Colors.black54,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
               // Trạng thái Chưa đọc / Đang học / Đã đọc
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -458,7 +465,7 @@ class SubjectDetailScreenState extends State<SubjectDetailScreen> {
             context,
             MaterialPageRoute(
               builder: (context) => PdfViewerScreen(
-                title: 'Bài ${lesson.lessonNo}. ${lesson.title}',
+                title: LessonTitleHelper.format(lesson.lessonNo, lesson.title),
                 pdfUrl: fullPdfUrl,
                 lessonId: lesson.id,
                 initialIsRead: lesson.isRead,

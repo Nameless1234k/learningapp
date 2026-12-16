@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import '../models/home_dashboard_model.dart';
+import '../utils/lesson_title_helper.dart';
 import '../widgets/app_bottom_nav_bar.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
@@ -138,7 +139,7 @@ class MainNavigationScreenState extends State<MainNavigationScreen> {
           subjectName: session.subjectName,
           initialOpenLessonId: session.lessonId,
           initialOpenPdfUrl: session.pdfUrl,
-          initialOpenTitle: 'Bài ${session.lessonNo}. ${session.lessonTitle}',
+          initialOpenTitle: LessonTitleHelper.format(session.lessonNo, session.lessonTitle),
           initialOpenLastPosition: session.lastPosition,
           initialOpenReadingSeconds: session.readingSeconds,
           initialOpenIsRead: session.status == 'COMPLETED' || session.progressPercent >= 100.0,

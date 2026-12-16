@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/lesson_title_helper.dart';
 import '../models/admin_lesson_model.dart';
 
 // =========================================================================================
@@ -106,7 +107,7 @@ class AdminDocumentLessonTable extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                lesson.title,
+                                LessonTitleHelper.format(lesson.lessonNo, lesson.title),
                                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1E2238)),
                               ),
                               const SizedBox(height: 2),

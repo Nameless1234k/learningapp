@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../controllers/home_controller.dart';
 import '../models/home_dashboard_model.dart';
+import '../utils/lesson_title_helper.dart';
 import '../utils/url_helper.dart';
 import '../widgets/app_refresh_indicator.dart';
 import '../widgets/home_top_header.dart';
@@ -101,7 +102,7 @@ class HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMix
           subjectName: session.subjectName,
           initialOpenLessonId: session.lessonId,
           initialOpenPdfUrl: session.pdfUrl,
-          initialOpenTitle: 'Bài ${session.lessonNo}. ${session.lessonTitle}',
+          initialOpenTitle: LessonTitleHelper.format(session.lessonNo, session.lessonTitle),
           initialOpenLastPosition: session.lastPosition,
           initialOpenReadingSeconds: session.readingSeconds,
           initialOpenIsRead: session.status == 'COMPLETED' || session.progressPercent >= 100.0,

@@ -22,7 +22,7 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: ngkhanhkk@gmail.com # Replace with your email
-    password: muoezuaievouopru    # Replace with app password
+    password: sdjjfhbdcghvafcq     # Replace with app password
     properties:
       mail:
         smtp:

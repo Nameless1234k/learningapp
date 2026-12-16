@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/lesson_title_helper.dart';
 import '../models/admin_exam_form_model.dart';
 import '../models/admin_exam_model.dart';
 import '../models/admin_lesson_model.dart';
@@ -181,11 +182,9 @@ class AdminExamFormController extends ChangeNotifier {
       ..sort((a, b) => a.lessonNo.compareTo(b.lessonNo));
   }
 
-  /// Chuẩn hóa tiêu đề bài học hiển thị trong Dropdown
-  String cleanLessonTitle(AdminLessonModel l) {
-    final clean = l.title.replaceFirst(RegExp(r'^Bài\s*\d+\s*[:.\-]?\s*', caseSensitive: false), '').trim();
-    return clean.isEmpty ? 'Bài ${l.lessonNo}' : 'Bài ${l.lessonNo}: $clean';
-  }
+  /// Chuẩn hóa tiêu đề bài học hiển thị trong Dropdown theo 1 chuẩn duy nhất
+  String cleanLessonTitle(AdminLessonModel l) =>
+      LessonTitleHelper.format(l.lessonNo, l.title);
 
   /// Kiểm tra tính hợp lệ toàn diện của dữ liệu form đề thi
   /// Trả về null nếu hợp lệ, trả về chuỗi thông báo lỗi nếu không hợp lệ

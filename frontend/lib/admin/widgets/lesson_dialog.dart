@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/lesson_title_helper.dart';
 import '../models/admin_document_model.dart';
 import '../models/admin_lesson_model.dart';
 import '../models/admin_subject_model.dart';
@@ -90,12 +91,10 @@ class _LessonDialogState extends State<LessonDialog> {
       text: initialLessonNo != null && initialLessonNo > 0 ? initialLessonNo.toString() : '',
     );
 
-    String cleanInitialTitle(String title) {
-      return title.replaceFirst(RegExp(r'^Bài\s*\d+\s*[:.\-]?\s*', caseSensitive: false), '').trim();
-    }
-
     _titleController = TextEditingController(
-      text: widget.initialLesson != null ? cleanInitialTitle(widget.initialLesson!.title) : '',
+      text: widget.initialLesson != null
+          ? LessonTitleHelper.stripPrefix(widget.initialLesson!.title)
+          : '',
     );
     _selectedSubjectId = widget.initialLesson?.subjectId;
     if (_selectedSubjectId == null && widget.subjects.isNotEmpty) {
@@ -127,9 +126,7 @@ class _LessonDialogState extends State<LessonDialog> {
 
     try {
       final lessonNo = int.parse(_lessonNoController.text.trim());
-      final rawTitle = _titleController.text.trim();
-      final cleanTitle = rawTitle.replaceFirst(RegExp(r'^Bài\s*\d+\s*[:.\-]?\s*', caseSensitive: false), '').trim();
-      final formattedTitle = cleanTitle.isNotEmpty ? 'Bài $lessonNo: $cleanTitle' : 'Bài $lessonNo';
+      final formattedTitle = LessonTitleHelper.format(lessonNo, _titleController.text);
 
       final bool hasPickedNewFile = _selectedFileBytes != null;
       final bool hasSelectedExistingDoc =

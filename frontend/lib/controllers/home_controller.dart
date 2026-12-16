@@ -13,9 +13,23 @@ import '../services/user_session.dart';
 
 class HomeController extends ChangeNotifier {
   final HomeService _homeService;
+  bool _isDisposed = false;
 
   HomeController({HomeService? homeService})
       : _homeService = homeService ?? HomeService();
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_isDisposed) {
+      super.notifyListeners();
+    }
+  }
 
   bool _isLoading = false;
   String? _errorMessage;
